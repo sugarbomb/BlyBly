@@ -24,6 +24,13 @@ const pages = [
     component: defineAsyncComponent(() => import('./Recommendation.vue')),
   },
   {
+    value: BewlyPage.Live,
+    title: t('settings.menu_live'),
+    icon: 'i-mingcute:live-line',
+    iconActivated: 'i-mingcute:live-fill',
+    component: defineAsyncComponent(() => import('./Live.vue')),
+  },
+  {
     value: BewlyPage.TouchScreen,
     title: t('settings.group_touch_screen'),
     icon: 'i-mingcute:finger-tap-line',

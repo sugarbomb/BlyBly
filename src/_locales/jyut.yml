@@ -54,7 +54,16 @@ iframe_drawer:
   close: 關閉
   press_esc_again_to_close: 撳多次 Esc 關閉
 
+live_page:
+  no_following: 暫時冇關注嘅主播開緊台
+  load_failed: 直播載入失敗
+  load_more: 載入更多
+  retry: 再試
+
 settings:
+  menu_live: 直播
+  enable_live_recommendation: 推介
+  live_recommendation_guest: 訪客
   title: 設定
 
   # Settings menu

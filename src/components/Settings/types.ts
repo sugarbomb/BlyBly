@@ -10,6 +10,7 @@ export enum MenuType {
 export enum BewlyPage {
   Search = 'Search',
   Recommendation = 'Recommendation',
+  Live = 'Live',
   TouchScreen = 'TouchScreen',
   Ads = 'Ads',
   Filters = 'Filters',

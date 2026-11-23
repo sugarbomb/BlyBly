@@ -1,16 +1,39 @@
 <script setup lang="ts">
-import type { Ref } from 'vue'
-
 import { useBewlyApp } from '~/composables/useAppProvider'
 import type { GridLayoutType } from '~/logic'
+import { settings } from '~/logic'
 import type { FollowingLiveResult, List as FollowingLiveItem } from '~/models/live/getFollowingLiveList'
+import type { FollowingLiveResult2026, List as FollowingLiveItem2026 } from '~/models/live/getFollowingLiveList2026'
 import api from '~/utils/api'
 
-// https://github.com/starknt/BewlyBewly/blob/fad999c2e482095dc3840bb291af53d15ff44130/src/contentScripts/views/Home/components/ForYou.vue#L16
-interface VideoElement {
-  uniqueId: string
-  item?: FollowingLiveItem
+type FeedMode = 'following' | 'recommended' | 'guest'
+
+interface LiveCard {
+  title: string
+  cover: string
+  author: { name: string, authorFace: string, mid: number }
+  viewStr: string
+  tag: string
+  roomid: number
+  liveStatus: number
 }
+
+interface LiveFeedEntry {
+  key: string
+  item: LiveCard
+}
+
+interface LiveHomeResult {
+  code: number
+  data?: {
+    has_more?: number
+    room_list: {
+      list: FollowingLiveItem2026[]
+    }[]
+  }
+}
+
+type LiveFeedResult = FollowingLiveResult | FollowingLiveResult2026 | LiveHomeResult
 
 const props = defineProps<{
   gridLayout: GridLayoutType
@@ -21,7 +44,9 @@ const emit = defineEmits<{
   (e: 'afterLoading'): void
 }>()
 
-const gridClass = computed((): string => {
+const FOLLOWING_PAGE_SIZE = 9
+
+const gridClass = computed(() => {
   if (props.gridLayout === 'adaptive')
     return 'grid-adaptive'
   if (props.gridLayout === 'twoColumns')
@@ -29,126 +54,171 @@ const gridClass = computed((): string => {
   return 'grid-one-column'
 })
 
-const videoList = ref<VideoElement[]>([])
-const isLoading = ref<boolean>(false)
-const needToLoginFirst = ref<boolean>(false)
-const containerRef = ref<HTMLElement>() as Ref<HTMLElement>
-const page = ref<number>(1)
-const noMoreContent = ref<boolean>(false)
+const feedMode = computed<FeedMode>(() => {
+  if (!settings.value.enableLiveRecommendation)
+    return 'following'
+
+  return settings.value.liveRecommendationGuest ? 'guest' : 'recommended'
+})
+
+const videoList = ref<LiveFeedEntry[]>([])
+const isLoading = ref(false)
+const needToLoginFirst = ref(false)
+const noMoreContent = ref(false)
+const loadFailed = ref(false)
+let page = 1
+let feedRevision = 0
+let consecutivePagesWithoutNewRooms = 0
+const seenRecommendationRooms = new Set<number>()
+
 const { handleReachBottom, handlePageRefresh, haveScrollbar } = useBewlyApp()
 
+watch(isLoading, loading => loading ? emit('beforeLoading') : emit('afterLoading'))
+
 onMounted(() => {
-  initData()
   initPageAction()
+  watch(feedMode, initData, { immediate: true, flush: 'sync' })
 })
 
-onActivated(() => {
-  initPageAction()
-})
+onActivated(initPageAction)
 
 function initPageAction() {
   handleReachBottom.value = async () => {
-    if (isLoading.value)
-      return
-    if (noMoreContent.value)
-      return
-
-    await getData()
+    if (!loadFailed.value)
+      await getData()
   }
   handlePageRefresh.value = async () => {
-    if (isLoading.value)
-      return
-
-    await initData()
+    if (!isLoading.value)
+      await initData()
   }
 }
 
 async function initData() {
-  page.value = 1
-  videoList.value.length = 0
+  feedRevision++
+  page = 1
+  consecutivePagesWithoutNewRooms = 0
+  seenRecommendationRooms.clear()
+  videoList.value = []
   noMoreContent.value = false
-
+  needToLoginFirst.value = false
+  isLoading.value = false
   await getData()
 }
 
 async function getData() {
-  emit('beforeLoading')
+  if (isLoading.value || noMoreContent.value)
+    return
+
+  const revision = feedRevision
+  const mode = feedMode.value
+  const isCurrent = () => revision === feedRevision && mode === feedMode.value
   isLoading.value = true
+  loadFailed.value = false
 
   try {
-    for (let i = 0; i < 3; i++)
-      await getFollowedUsersVideos()
+    const batchSize = mode === 'following' ? 3 : 1
+    for (let loadedPages = 1; isCurrent() && !noMoreContent.value; loadedPages++) {
+      const response = await requestPage(mode)
+      if (!isCurrent())
+        return
+
+      if (response.code === -101 && mode !== 'guest') {
+        noMoreContent.value = true
+        needToLoginFirst.value = true
+        return
+      }
+
+      const result = response.code === 0 ? readPage(response.data) : undefined
+      if (!result) {
+        loadFailed.value = true
+        return
+      }
+
+      const addedRooms = appendPage(result.cards, mode)
+      consecutivePagesWithoutNewRooms = addedRooms ? 0 : consecutivePagesWithoutNewRooms + 1
+      noMoreContent.value = !result.hasMore || consecutivePagesWithoutNewRooms >= 2
+      page++
+
+      if (noMoreContent.value || (loadedPages >= batchSize && await haveScrollbar()))
+        break
+    }
+  }
+  catch {
+    if (isCurrent())
+      loadFailed.value = true
   }
   finally {
-    isLoading.value = false
-    emit('afterLoading')
+    if (isCurrent())
+      isLoading.value = false
   }
 }
 
-async function getFollowedUsersVideos() {
-  if (noMoreContent.value)
+function appendPage(cards: LiveCard[], mode: FeedMode): boolean {
+  if (mode === 'following') {
+    const previousCount = videoList.value.length
+    const byRoomId = new Map(videoList.value.map(entry => [entry.item.roomid, entry]))
+    for (const item of cards)
+      byRoomId.set(item.roomid, { key: String(item.roomid), item })
+
+    videoList.value = [...byRoomId.values()]
+    return byRoomId.size > previousCount
+  }
+
+  const previousCount = seenRecommendationRooms.size
+  for (const card of cards)
+    seenRecommendationRooms.add(card.roomid)
+
+  if (seenRecommendationRooms.size === previousCount)
+    return false
+
+  videoList.value.push(...cards.map((item, index) => ({ key: `${page}-${index}`, item })))
+  return true
+}
+
+function requestPage(mode: FeedMode): Promise<LiveFeedResult> {
+  if (mode === 'guest')
+    return api.live.getFollowingLiveList2026Guest({ page })
+  if (mode === 'recommended')
+    return api.live.getFollowingLiveList2026({ page })
+
+  return api.live.getFollowingLiveList({ page, page_size: FOLLOWING_PAGE_SIZE })
+}
+
+function readPage(data: LiveFeedResult['data']) {
+  if (!data)
     return
 
-  // if (list.value === '0') {
-  //   noMoreContent.value = true
-  //   return
-  // }
-
-  try {
-    let i = 0
-    // https://github.com/starknt/BewlyBewly/blob/fad999c2e482095dc3840bb291af53d15ff44130/src/contentScripts/views/Home/components/ForYou.vue#L208
-    const pendingVideos: VideoElement[] = Array.from({ length: 30 }, () => ({
-      uniqueId: `unique-id-${(videoList.value.length || 0) + i++}`,
-    } satisfies VideoElement))
-    let lastVideoListLength = videoList.value.length
-    videoList.value.push(...pendingVideos)
-
-    const response: FollowingLiveResult = await api.live.getFollowingLiveList({
-      page: page.value,
-      page_size: 9,
-    })
-
-    if (response.code === -101) {
-      noMoreContent.value = true
-      needToLoginFirst.value = true
+  if ('list' in data) {
+    if (!Array.isArray(data.list))
       return
-    }
 
-    if (response.code === 0) {
-      if (response.data.list.length < 9)
-        noMoreContent.value = true
-
-      page.value++
-
-      const resData = [] as FollowingLiveItem[]
-
-      response.data.list.forEach((item: FollowingLiveItem) => {
-        resData.push(item)
-      })
-
-      // when videoList has length property, it means it is the first time to load
-      if (!videoList.value.length) {
-        videoList.value = resData.map(item => ({ uniqueId: `${item.roomid}`, item }))
-      }
-      else {
-        resData.forEach((item) => {
-          videoList.value.splice(lastVideoListLength++, 1, {
-            uniqueId: `${item.roomid}`,
-            item,
-          })
-        })
-      }
-
-      if (!await haveScrollbar() && !noMoreContent.value) {
-        await getFollowedUsersVideos()
-      }
-    }
-    else if (response.code === -101) {
-      needToLoginFirst.value = true
+    return {
+      cards: data.list.map(toLiveCard),
+      hasMore: 'has_more' in data ? data.has_more === 1 : data.list.length >= FOLLOWING_PAGE_SIZE,
     }
   }
-  finally {
-    videoList.value = videoList.value.filter(video => video.item)
+
+  if (!Array.isArray(data.room_list))
+    return
+
+  const rooms = data.room_list.flatMap(module => Array.isArray(module.list) ? module.list : [])
+  return {
+    cards: rooms.map(toLiveCard),
+    hasMore: data.has_more === undefined ? rooms.length > 0 : data.has_more === 1,
+  }
+}
+
+function toLiveCard(item: FollowingLiveItem | FollowingLiveItem2026): LiveCard {
+  const isFollowingItem = 'room_cover' in item
+
+  return {
+    title: item.title,
+    cover: isFollowingItem ? item.room_cover : item.cover,
+    author: { name: item.uname, authorFace: item.face, mid: item.uid },
+    viewStr: isFollowingItem ? item.text_small : (item.watched_show?.text_small ?? ''),
+    tag: isFollowingItem ? item.area_name_v2 : item.area_v2_name,
+    roomid: item.roomid,
+    liveStatus: isFollowingItem ? item.live_status : 1,
   }
 }
 
@@ -162,42 +232,41 @@ defineExpose({ initData })
 <template>
   <div>
     <Empty v-if="needToLoginFirst" mt-6 :description="$t('common.please_log_in_first')">
-      <Button type="primary" @click="jumpToLoginPage()">
+      <Button type="primary" @click="jumpToLoginPage">
         {{ $t('common.login') }}
       </Button>
     </Empty>
     <div
       v-else
-      ref="containerRef"
       m="b-0 t-0" relative w-full h-full
       :class="gridClass"
     >
       <VideoCard
         v-for="video in videoList"
-        :key="video.uniqueId"
-        :skeleton="!video.item"
-        :video="video.item ? {
-          // id: Number(video.item.modules.module_dynamic.major.archive?.aid),
-          title: `${video.item.title}`,
-          cover: `${video.item.room_cover}`,
-          author: {
-            name: video.item.uname,
-            authorFace: video.item.face,
-            mid: video.item.uid,
-          },
-          viewStr: video.item.text_small,
-          tag: video.item.area_name_v2,
-          roomid: video.item.roomid,
-          liveStatus: video.item.live_status,
-        } : undefined"
+        :key="video.key"
+        :video="video.item"
         type="live"
         :show-watcher-later="false"
         :horizontal="gridLayout !== 'adaptive'"
       />
+      <template v-if="isLoading && !videoList.length">
+        <VideoCard
+          v-for="index in 9"
+          :key="`skeleton-${index}`"
+          skeleton
+          type="live"
+          :show-watcher-later="false"
+          :horizontal="gridLayout !== 'adaptive'"
+        />
+      </template>
     </div>
 
-    <!-- no more content -->
-    <Empty v-if="noMoreContent && !needToLoginFirst" class="pb-4" :description="$t('common.no_more_content')" />
+    <Empty v-if="loadFailed" class="pb-4" :description="$t('live_page.load_failed')">
+      <Button type="secondary" @click="getData">
+        {{ $t('live_page.retry') }}
+      </Button>
+    </Empty>
+    <Empty v-else-if="noMoreContent && !needToLoginFirst" class="pb-4" :description="$t('common.no_more_content')" />
   </div>
 </template>
 

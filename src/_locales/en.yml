@@ -54,7 +54,16 @@ iframe_drawer:
   close: Close
   press_esc_again_to_close: Press Esc again to close
 
+live_page:
+  no_following: None of the streamers you follow are live
+  load_failed: Could not load live streams
+  load_more: Load more
+  retry: Retry
+
 settings:
+  menu_live: Live
+  enable_live_recommendation: Recommendations
+  live_recommendation_guest: Guest
   title: Settings
 
   # Settings menu

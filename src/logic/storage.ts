@@ -95,6 +95,8 @@ export interface Settings {
 
   recommendationMode: 'web' | 'app'
   forYouCloseAds: boolean
+  enableLiveRecommendation: boolean
+  liveRecommendationGuest: boolean
   forYouAdCardHandling: 'remove' | 'mask'
   forYouAutoFeedbackWeb: boolean
   forYouAutoFeedbackWebExcludeTemporaryBlocks: boolean
@@ -231,6 +233,8 @@ export const originalSettings: Settings = {
 
   recommendationMode: 'web',
   forYouCloseAds: false,
+  enableLiveRecommendation: true,
+  liveRecommendationGuest: false,
   forYouAdCardHandling: 'remove',
   forYouAutoFeedbackWeb: false,
   forYouAutoFeedbackWebExcludeTemporaryBlocks: true,

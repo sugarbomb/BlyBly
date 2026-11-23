@@ -16,7 +16,32 @@ const API_LIVE = {
     },
     afterHandle: AHS.J_D,
   },
-
+  getFollowingLiveList2026: {
+    url: 'https://api.live.bilibili.com/xlive/web-interface/v1/index/getList',
+    _fetch: {
+      method: 'get',
+      credentials: 'include',
+    },
+    useCookie: false,
+    params: {
+      platform: 'web',
+      page: 1,
+    },
+    afterHandle: AHS.J_D,
+  },
+  getFollowingLiveList2026Guest: {
+    url: 'https://api.live.bilibili.com/xlive/web-interface/v1/index/getList',
+    _fetch: {
+      method: 'get',
+      credentials: 'omit',
+    },
+    useCookie: false,
+    params: {
+      platform: 'web',
+      page: 1,
+    },
+    afterHandle: AHS.J_D,
+  },
 } satisfies APIMAP
 
 export default API_LIVE
