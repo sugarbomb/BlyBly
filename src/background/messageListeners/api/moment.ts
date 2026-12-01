@@ -40,8 +40,21 @@ const API_MOMENT = {
     },
     params: {
       type: 'all',
-      offset: 0,
+      host_mid: '',
+      offset: 0 as string | number,
+      page: 1,
+      platform: 'web',
       update_baseline: '',
+    },
+    afterHandle: AHS.J_D,
+  },
+  getMoments2026: {
+    url: 'https://api.bilibili.com/x/polymer/web-dynamic/v1/portal',
+    _fetch: {
+      method: 'get',
+    },
+    params: {
+      up_list_more: 1,
     },
     afterHandle: AHS.J_D,
   },

@@ -7,6 +7,7 @@ enum NavigationInteractionPage {
   Dock = 'Dock',
   SidebarButton = 'SidebarButton',
   HomeTabs = 'HomeTabs',
+  FollowingChannel = 'FollowingChannel',
   LinkOpening = 'LinkOpening',
   VideoCard = 'VideoCard',
   RecommendationLayout = 'RecommendationLayout',
@@ -65,6 +66,13 @@ const pages = [
     icon: 'i-mingcute:video-line',
     iconActivated: 'i-mingcute:video-fill',
     component: defineAsyncComponent(() => import('../BewlyEnhancements/VideoCard.vue')),
+  },
+  {
+    value: NavigationInteractionPage.FollowingChannel,
+    title: t('home.following'),
+    icon: 'i-tabler:windmill',
+    iconActivated: 'i-tabler:windmill-filled',
+    component: defineAsyncComponent(() => import('./FollowingChannel.vue')),
   },
 ]
 </script>

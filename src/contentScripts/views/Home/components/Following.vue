@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
 
+import FollowingUpdates from '~/components/List/FollowingUpdates.vue'
 import type { Author } from '~/components/VideoCard/types'
 import { useBewlyApp } from '~/composables/useAppProvider'
 import type { GridLayoutType } from '~/logic'
 import { settings } from '~/logic'
 import type { FollowingLiveResult, List as FollowingLiveItem } from '~/models/live/getFollowingLiveList'
 import type { DataItem as MomentItem, MomentResult } from '~/models/moment/moment'
+import type { MomentResult as PortalResult, UpListItem } from '~/models/moment/moment2026'
 import api from '~/utils/api'
 
 // https://github.com/starknt/BewlyBewly/blob/fad999c2e482095dc3840bb291af53d15ff44130/src/contentScripts/views/Home/components/ForYou.vue#L16
@@ -40,6 +42,18 @@ const gridClass = computed((): string => {
 })
 
 const videoList = ref<VideoElement[]>([])
+const followingUpdatesState = ref<'normal' | 'panel'>('normal')
+const isRefreshingFollowingUpdates = ref(false)
+const selectedFollowingMid = ref('')
+const momentPage = ref(1)
+let videoRequestId = 0
+const followedUsers = ref<UpListItem[]>([])
+const followingUpdateItems = computed(() => followedUsers.value.map(item => ({
+  id: item.mid,
+  name: item.uname,
+  face: item.face,
+  hasUpdate: item.has_update,
+})))
 /**
  * Get all livestreaming videos of followed users
  */
@@ -62,10 +76,23 @@ onActivated(() => {
   initPageAction()
 })
 
+watch(() => settings.value.followingTabShowUpNavigation, async (enabled) => {
+  if (enabled) {
+    await getFollowingUpdates()
+  }
+  else {
+    followedUsers.value = []
+    followingUpdatesState.value = 'normal'
+    if (selectedFollowingMid.value)
+      await returnToAllFollowing()
+  }
+})
+
 function initPageAction() {
   handleReachBottom.value = async () => {
     if (isLoading.value)
       return
+
     if (noMoreContent.value)
       return
 
@@ -80,29 +107,98 @@ function initPageAction() {
 }
 
 async function initData() {
-  offset.value = ''
-  updateBaseline.value = ''
+  followingUpdatesState.value = 'normal'
+  selectedFollowingMid.value = ''
+  followedUsers.value = []
+  const requestId = resetVideoFeed()
   liveVideoList.value.length = 0
   livePage.value = 1
-  videoList.value.length = 0
-  noMoreContent.value = false
 
   if (settings.value.followingTabShowLivestreamingVideos)
     void getLiveVideoList()
-  await getData()
+  await Promise.all([getData(requestId), getFollowingUpdates()])
 }
 
-async function getData() {
+function resetVideoFeed() {
+  videoRequestId++
+  momentPage.value = 1
+  offset.value = ''
+  updateBaseline.value = ''
+  videoList.value.length = 0
+  noMoreContent.value = false
+  return videoRequestId
+}
+
+async function selectFollowingUser(item: { id: string | number }) {
+  const mid = String(item.id)
+  if (selectedFollowingMid.value === mid)
+    return
+
+  const targetUser = followedUsers.value.find(user => String(user.mid) === mid)
+  if (targetUser)
+    targetUser.has_update = false
+
+  selectedFollowingMid.value = mid
+  await getData(resetVideoFeed())
+}
+
+async function refreshFollowingUpdates() {
+  if (isRefreshingFollowingUpdates.value)
+    return
+
+  isRefreshingFollowingUpdates.value = true
+  try {
+    await getFollowingUpdates()
+  }
+  finally {
+    isRefreshingFollowingUpdates.value = false
+  }
+}
+
+async function returnToAllFollowing() {
+  void refreshFollowingUpdates()
+  selectedFollowingMid.value = ''
+  followingUpdatesState.value = 'normal'
+  await getData(resetVideoFeed())
+}
+
+async function getFollowingUpdates() {
+  if (!settings.value.followingTabShowUpNavigation)
+    return
+
+  try {
+    const response: PortalResult = await api.moment.getMoments2026({})
+
+    if (!settings.value.followingTabShowUpNavigation)
+      return
+
+    if (response.code === 0)
+      followedUsers.value = response.data.up_list.items
+    else if (response.code === -101)
+      needToLoginFirst.value = true
+  }
+  catch (error) {
+    console.error('Failed to load following updates', error)
+  }
+}
+
+async function getData(requestId = videoRequestId) {
   emit('beforeLoading')
   isLoading.value = true
 
   try {
-    for (let i = 0; i < 3; i++)
-      await getFollowedUsersVideos()
+    for (let i = 0; i < 3; i++) {
+      if (requestId !== videoRequestId)
+        break
+
+      await getFollowedUsersVideos(requestId)
+    }
   }
   finally {
-    isLoading.value = false
-    emit('afterLoading')
+    if (requestId === videoRequestId) {
+      isLoading.value = false
+      emit('afterLoading')
+    }
   }
 }
 
@@ -121,9 +217,6 @@ async function getLiveVideoList() {
     }
 
     if (response.code === 0) {
-      if (response.data.list.length < 9)
-        noMoreContent.value = true
-
       livePage.value++
 
       const resData = [] as FollowingLiveItem[]
@@ -156,8 +249,8 @@ async function getLiveVideoList() {
   }
 }
 
-async function getFollowedUsersVideos() {
-  if (noMoreContent.value)
+async function getFollowedUsersVideos(requestId = videoRequestId) {
+  if (requestId !== videoRequestId || noMoreContent.value)
     return
 
   if (offset.value === '0') {
@@ -181,9 +274,16 @@ async function getFollowedUsersVideos() {
 
     const response: MomentResult = await api.moment.getMoments({
       type: 'video',
-      offset: Number(offset.value),
+      host_mid: selectedFollowingMid.value,
+      offset: offset.value,
+      page: momentPage.value,
+      platform: 'web',
       update_baseline: updateBaseline.value,
     })
+
+    // 切换关注者后，旧请求不再修改当前列表或分页状态。
+    if (requestId !== videoRequestId)
+      return
 
     if (response.code === -101) {
       noMoreContent.value = true
@@ -194,6 +294,7 @@ async function getFollowedUsersVideos() {
     if (response.code === 0) {
       offset.value = response.data.offset
       updateBaseline.value = response.data.update_baseline
+      momentPage.value++
 
       const resData = [] as MomentItem[]
 
@@ -246,7 +347,7 @@ async function getFollowedUsersVideos() {
       }
 
       if (!await haveScrollbar() && !noMoreContent.value) {
-        await getFollowedUsersVideos()
+        await getFollowedUsersVideos(requestId)
       }
     }
     else if (response.code === -101) {
@@ -254,7 +355,8 @@ async function getFollowedUsersVideos() {
     }
   }
   finally {
-    videoList.value = videoList.value.filter(video => video.item)
+    if (requestId === videoRequestId)
+      videoList.value = videoList.value.filter(video => video.item)
   }
 }
 
@@ -272,13 +374,25 @@ defineExpose({ initData })
         {{ $t('common.login') }}
       </Button>
     </Empty>
+    <FollowingUpdates
+      v-if="!needToLoginFirst && settings.followingTabShowUpNavigation"
+      v-model:state="followingUpdatesState"
+      :items="followingUpdateItems"
+      :show-back="!!selectedFollowingMid"
+      :selected-id="selectedFollowingMid || undefined"
+      :refreshing="isRefreshingFollowingUpdates"
+      class="mb-4"
+      @select="selectFollowingUser"
+      @back="returnToAllFollowing"
+      @refresh="refreshFollowingUpdates"
+    />
     <div
-      v-else
+      v-if="!needToLoginFirst"
       ref="containerRef"
       m="b-0 t-0" relative w-full h-full
       :class="gridClass"
     >
-      <template v-if="settings.followingTabShowLivestreamingVideos">
+      <template v-if="settings.followingTabShowLivestreamingVideos && !selectedFollowingMid">
         <VideoCard
           v-for="video in liveVideoList"
           :key="video.uniqueId"

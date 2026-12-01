@@ -118,6 +118,7 @@ export interface Settings {
   advancedFilterGlobalMode: boolean
 
   followingTabShowLivestreamingVideos: boolean
+  followingTabShowUpNavigation: boolean
 
   homePageGroups: HomePageGroup[]
   alwaysShowTabsOnHomePage: boolean
@@ -232,7 +233,7 @@ export const originalSettings: Settings = {
   searchPageWallpaperBlurIntensity: 0,
 
   recommendationMode: 'web',
-  forYouCloseAds: false,
+  forYouCloseAds: true,
   enableLiveRecommendation: true,
   liveRecommendationGuest: false,
   forYouAdCardHandling: 'remove',
@@ -256,6 +257,7 @@ export const originalSettings: Settings = {
   advancedFilterGlobalMode: false,
 
   followingTabShowLivestreamingVideos: false,
+  followingTabShowUpNavigation: true,
 
   homePageGroups: [
     {

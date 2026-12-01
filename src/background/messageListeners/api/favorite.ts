@@ -27,7 +27,6 @@ const API_FAVORITE = {
       order: 'mtime',
       type: 0,
       tid: 0,
-      platform: 'web',
     },
     afterHandle: AHS.J_D,
   },
@@ -45,7 +44,31 @@ const API_FAVORITE = {
     },
     afterHandle: AHS.J_D,
   },
-  // 获取订阅合集中的视频稿件。
+  // 收藏合集。
+  addFavoriteCollection: {
+    url: 'https://api.bilibili.com/x/v3/fav/season/fav',
+    _fetch: {
+      method: 'post',
+    },
+    params: {
+      season_id: 0,
+      csrf: '',
+    },
+    afterHandle: AHS.J_D,
+  },
+  // 取消收藏合集。
+  removeFavoriteCollection: {
+    url: 'https://api.bilibili.com/x/v3/fav/season/unfav',
+    _fetch: {
+      method: 'post',
+    },
+    params: {
+      season_id: 0,
+      csrf: '',
+    },
+    afterHandle: AHS.J_D,
+  },
+  // 获取订阅合集中的视频稿件，支持正序和倒序。
   getFavoriteCollectionResources: {
     url: 'https://api.bilibili.com/x/polymer/web-space/seasons_archives_list',
     _fetch: {
@@ -54,10 +77,9 @@ const API_FAVORITE = {
     params: {
       mid: 0,
       season_id: 0,
-      sort_reverse: false,
+      sort_reverse: false, // false：正序；true：倒序。
       page_num: 1,
       page_size: 30,
-      web_location: '333.1387',
     },
     afterHandle: AHS.J_D,
   },

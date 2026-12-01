@@ -104,6 +104,7 @@ settings:
   group_following: 订阅关注
   group_search_page_mode: 搜索页模式
   group_home_tabs: 导航标签
+  following_up_navigation: up动态栏
   group_refresh_button: 刷新按钮
   group_home_recommendation_interface: 首页推荐
   group_other: 其它
@@ -202,20 +203,20 @@ settings:
 
   # Recommendation Layout
   recommendation_layout:
-    title: 推荐控制
+    title: 刷新控制
     regions:
       home: 首页推荐
       guest: 游客推荐
       tv: 云电视
       partition: 分区看看
-    loading: 刷新
+    loading: 加载方式
     automatic: 自动加载
     automatic_desc: 瀑布流，无限滚动
     manual_button: 刷新按钮
     wheel: 滚轮动作
-    wheel_desc: 鼠标滚轮。不适合非固定区域，会截断滚动页面
+    wheel_desc: 不适合非固定区域
     pull: 下拉手势
-    pull_desc: 左键按住拉动
+    pull_desc: 任意处左键拉动
     pull_distance: 下拉距离
     pull_distance_desc: “一级确认”所需的下拉距离，用于调节触发
     quantity: 数量

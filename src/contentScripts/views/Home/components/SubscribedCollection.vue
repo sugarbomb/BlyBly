@@ -3,7 +3,7 @@ import { useBewlyApp } from '~/composables/useAppProvider'
 import type { GridLayoutType } from '~/logic'
 import { settings } from '~/logic'
 import api from '~/utils/api'
-import { getUserID } from '~/utils/main'
+import { getCSRF, getUserID } from '~/utils/main'
 
 interface FavoriteCollection {
   id: number
@@ -61,6 +61,14 @@ interface FavoriteCollectionVideo {
   video: FavoriteCollectionArchive
 }
 
+interface CollectionPreviewReturnState {
+  activatedCollectionId?: number
+  expandedCollectionIds: number[]
+  anchorId: number
+  anchorTop?: number
+  scrollPositions: { element: HTMLElement, top: number, left: number }[]
+}
+
 type CollectionCountSnapshot = Record<string, number>
 type CollectionCountHistory = Record<string, CollectionCountSnapshot>
 
@@ -93,8 +101,19 @@ const fullCollectionVideos = ref<FavoriteCollectionVideo[]>([])
 const isFullCollectionLoading = ref(false)
 const fullCollectionPage = ref(1)
 const fullCollectionHasMore = ref(true)
+const fullCollectionSortReverse = ref(false)
+const openedCollectionMenu = ref<number>()
+const openedSidebarCollection = ref<FavoriteCollection>()
+const sidebarMenuPosition = ref({ top: '0px', left: '0px' })
+const collectionActionLoadingIds = reactive(new Set<number>())
+const collectionActionError = ref('')
 let fullCollectionGeneration = 0
+let collectionPreviewReturnState: CollectionPreviewReturnState | undefined
+const collectionSectionElements = new Map<number, HTMLElement>()
 const collectionPreviewCache = reactive(new Map<number, FavoriteCollectionVideo[]>())
+const collectionPreviewSizes = reactive(new Map<number, number>())
+const collectionPreviewElements = new Map<number, HTMLElement>()
+let collectionPreviewObserver: ResizeObserver | undefined
 const expandedCollectionIds = reactive(new Set<number>())
 const collectionPreviewLoadingIds = reactive(new Set<number>())
 const collectionCountChanges = reactive(new Map<number, number>())
@@ -133,6 +152,9 @@ watch(collectionLoadIndicator, (element, previousElement) => {
 })
 
 onMounted(() => {
+  window.addEventListener('click', closeCollectionMenu)
+  window.addEventListener('resize', closeCollectionMenu)
+  window.addEventListener('scroll', closeCollectionMenu, true)
   initData()
   initPageAction()
 })
@@ -152,6 +174,12 @@ onDeactivated(() => {
 })
 
 onBeforeUnmount(() => {
+  collectionSectionElements.clear()
+  collectionPreviewObserver?.disconnect()
+  collectionPreviewElements.clear()
+  window.removeEventListener('click', closeCollectionMenu)
+  window.removeEventListener('resize', closeCollectionMenu)
+  window.removeEventListener('scroll', closeCollectionMenu, true)
   collectionLoadObserver?.disconnect()
   persistCollectionCountSnapshot()
 })
@@ -163,7 +191,7 @@ function initPageAction() {
     await getFullCollectionVideos()
   }
   handlePageRefresh.value = async () => {
-    if (isCollectionLoading.value || isFullCollectionLoading.value || isLoadingMoreCollections.value)
+    if (isCollectionLoading.value || isFullCollectionLoading.value || isLoadingMoreCollections.value || collectionActionLoadingIds.size > 0)
       return
     await initData()
   }
@@ -240,7 +268,7 @@ async function initData() {
 }
 
 async function loadMoreCollections() {
-  if (isCollectionLoading.value || isLoadingMoreCollections.value || !collectionHasMore.value)
+  if (isCollectionLoading.value || isLoadingMoreCollections.value || !collectionHasMore.value || collectionActionLoadingIds.size > 0)
     return
 
   isLoadingMoreCollections.value = true
@@ -284,16 +312,21 @@ async function loadMoreCollections() {
   }
 }
 
-async function changeCollection(collection?: FavoriteCollection) {
-  if (isCollectionLoading.value)
-    return
-
+function resetFullCollection() {
   fullCollectionGeneration++
   fullCollection.value = undefined
   fullCollectionVideos.value = []
   fullCollectionPage.value = 1
   fullCollectionHasMore.value = true
   isFullCollectionLoading.value = false
+}
+
+async function changeCollection(collection?: FavoriteCollection) {
+  if (isCollectionLoading.value)
+    return
+
+  collectionPreviewReturnState = undefined
+  resetFullCollection()
   activatedCollection.value = collection
   if (!collection) {
     handleBackToTop(settings.value.useSearchPageModeOnHomePage ? 510 : 0)
@@ -304,12 +337,132 @@ async function changeCollection(collection?: FavoriteCollection) {
     await toggleCollectionPreview(collection)
 }
 
-async function openFullCollection(collection: FavoriteCollection) {
+function closeCollectionMenu() {
+  openedCollectionMenu.value = undefined
+  openedSidebarCollection.value = undefined
+}
+
+function toggleCollectionMenu(collection: FavoriteCollection) {
+  const wasOpened = openedCollectionMenu.value === collection.id
+  closeCollectionMenu()
+  if (!wasOpened)
+    openedCollectionMenu.value = collection.id
+}
+
+function toggleSidebarMenu(event: MouseEvent, collection: FavoriteCollection) {
+  const wasOpened = openedSidebarCollection.value?.id === collection.id
+  closeCollectionMenu()
+  if (wasOpened)
+    return
+
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect()
+  sidebarMenuPosition.value = {
+    top: `${Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 100))}px`,
+    left: `${Math.max(8, Math.min(rect.right - 140, window.innerWidth - 148))}px`,
+  }
+  openedSidebarCollection.value = collection
+}
+
+async function unsubscribeCollection(collection: FavoriteCollection) {
+  closeCollectionMenu()
+  if (collectionActionLoadingIds.size > 0 || isCollectionLoading.value || isLoadingMoreCollections.value)
+    return
+
+  collectionActionError.value = ''
+  const csrf = getCSRF()
+  if (!csrf) {
+    collectionActionError.value = '无法获取登录凭证，请重新登录后再试。'
+    return
+  }
+
+  collectionActionLoadingIds.add(collection.id)
+  try {
+    const response: { code: number, message: string } = await api.favorite.removeFavoriteCollection({
+      season_id: collection.id,
+      csrf,
+    })
+    if (response.code !== 0) {
+      collectionActionError.value = response.message || '取消订阅失败，请稍后重试。'
+      return
+    }
+
+    if (activatedCollection.value?.id === collection.id || fullCollection.value?.id === collection.id)
+      await changeCollection()
+    favoriteCollections.value = favoriteCollections.value.filter(item => item.id !== collection.id)
+    if (openedCollectionMenu.value === collection.id)
+      closeCollectionMenu()
+    collectionPreviewCache.delete(collection.id)
+    expandedCollectionIds.delete(collection.id)
+    collectionCountChanges.delete(collection.id)
+    // 删除后重新获取列表，避免服务端分页位移导致下一页漏项。
+    await initData()
+  }
+  catch {
+    collectionActionError.value = '取消订阅失败，请稍后重试。'
+  }
+  finally {
+    collectionActionLoadingIds.delete(collection.id)
+  }
+}
+
+async function moveCollectionToTop(collection: FavoriteCollection) {
+  closeCollectionMenu()
+  if (collectionActionLoadingIds.size > 0 || isCollectionLoading.value || isLoadingMoreCollections.value)
+    return
+
+  collectionActionError.value = ''
+  const csrf = getCSRF()
+  if (!csrf) {
+    collectionActionError.value = '无法获取登录凭证，请重新登录后再试。'
+    return
+  }
+
+  collectionActionLoadingIds.add(collection.id)
+  let wasUnsubscribed = false
+  try {
+    const params = { season_id: collection.id, csrf }
+    const removeResponse: { code: number, message: string }
+      = await api.favorite.removeFavoriteCollection(params)
+    if (removeResponse.code !== 0) {
+      collectionActionError.value = removeResponse.message || '移动顶部失败，请稍后重试。'
+      return
+    }
+
+    wasUnsubscribed = true
+    const addResponse: { code: number, message: string }
+      = await api.favorite.addFavoriteCollection(params)
+    if (addResponse.code !== 0)
+      collectionActionError.value = `已取消订阅，但重新收藏失败，请在合集页面重新收藏。${addResponse.message || ''}`
+  }
+  catch {
+    collectionActionError.value = wasUnsubscribed
+      ? '已取消订阅，但未能确认重新收藏成功，请在合集页面检查并重新收藏。'
+      : '移动顶部失败，请稍后重试。'
+  }
+  finally {
+    try {
+      if (wasUnsubscribed)
+        await initData()
+    }
+    catch {
+      collectionActionError.value += '列表刷新失败，请刷新页面。'
+    }
+    collectionActionLoadingIds.delete(collection.id)
+  }
+}
+
+async function openFullCollection(collection: FavoriteCollection, sortReverse = false) {
+  closeCollectionMenu()
   if (isCollectionLoading.value)
     return
 
+  // 切换排序时沿用最初的预览现场。
+  if (!fullCollection.value)
+    saveCollectionPreviewState(collection)
+
   fullCollectionGeneration++
   fullCollection.value = collection
+  fullCollectionSortReverse.value = sortReverse
   activatedCollection.value = collection
   fullCollectionVideos.value = []
   fullCollectionPage.value = 1
@@ -319,6 +472,91 @@ async function openFullCollection(collection: FavoriteCollection) {
   await getFullCollectionVideos()
 }
 
+function setCollectionSectionElement(element: unknown, collectionId: number) {
+  if (element instanceof HTMLElement)
+    collectionSectionElements.set(collectionId, element)
+  else
+    collectionSectionElements.delete(collectionId)
+}
+
+function saveCollectionPreviewState(collection: FavoriteCollection) {
+  const anchor = collectionSectionElements.get(collection.id)
+  const scrollElements = new Set<HTMLElement>()
+  let parent = anchor?.parentElement
+  while (parent) {
+    const style = getComputedStyle(parent)
+    if (/auto|scroll|overlay/.test(style.overflowY))
+      scrollElements.add(parent)
+    const root = parent.getRootNode()
+    parent = parent.parentElement ?? (root instanceof ShadowRoot ? root.host as HTMLElement : null)
+  }
+  if (document.scrollingElement instanceof HTMLElement)
+    scrollElements.add(document.scrollingElement)
+
+  collectionPreviewReturnState = {
+    activatedCollectionId: activatedCollection.value?.id,
+    expandedCollectionIds: [...expandedCollectionIds],
+    anchorId: collection.id,
+    anchorTop: anchor?.getBoundingClientRect().top,
+    scrollPositions: [...scrollElements].map(element => ({
+      element,
+      top: element.scrollTop,
+      left: element.scrollLeft,
+    })),
+  }
+}
+
+async function returnToCollectionPreview() {
+  if (isCollectionLoading.value)
+    return
+
+  const snapshot = collectionPreviewReturnState
+  if (!snapshot) {
+    await changeCollection()
+    return
+  }
+
+  closeCollectionMenu()
+  collectionPreviewReturnState = undefined
+  resetFullCollection()
+  const requestGeneration = fullCollectionGeneration
+  activatedCollection.value = favoriteCollections.value.find(item => item.id === snapshot.activatedCollectionId)
+  expandedCollectionIds.clear()
+  const previewRequests: Promise<void>[] = []
+  for (const id of snapshot.expandedCollectionIds) {
+    const collection = favoriteCollections.value.find(item => item.id === id)
+    if (collection) {
+      expandedCollectionIds.add(id)
+      previewRequests.push(loadCollectionPreview(collection))
+    }
+  }
+  await Promise.allSettled(previewRequests)
+  await nextTick()
+  // 等待网格测量与响应式预览数量更新后再恢复位置。
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  await nextTick()
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  if (requestGeneration !== fullCollectionGeneration)
+    return
+
+  for (const { element, top, left } of [...snapshot.scrollPositions].reverse()) {
+    if (element.isConnected)
+      element.scrollTo({ top, left, behavior: 'instant' })
+  }
+  const anchor = collectionSectionElements.get(snapshot.anchorId)
+  if (anchor && snapshot.anchorTop !== undefined) {
+    const scrollPosition = snapshot.scrollPositions.find(({ element }) => element.isConnected && element.scrollHeight > element.clientHeight)
+    if (scrollPosition) {
+      const { element } = scrollPosition
+      element.scrollTo({
+        top: element.scrollTop + anchor.getBoundingClientRect().top - snapshot.anchorTop,
+        left: element.scrollLeft,
+        behavior: 'instant',
+      })
+    }
+  }
+}
+
 async function toggleCollectionPreview(collection: FavoriteCollection) {
   if (expandedCollectionIds.has(collection.id)) {
     expandedCollectionIds.delete(collection.id)
@@ -326,6 +564,10 @@ async function toggleCollectionPreview(collection: FavoriteCollection) {
   }
 
   expandedCollectionIds.add(collection.id)
+  await loadCollectionPreview(collection)
+}
+
+async function loadCollectionPreview(collection: FavoriteCollection) {
   if (collectionPreviewCache.has(collection.id) || collectionPreviewLoadingIds.has(collection.id))
     return
 
@@ -336,17 +578,14 @@ async function toggleCollectionPreview(collection: FavoriteCollection) {
 
   collectionPreviewLoadingIds.add(collection.id)
   const requestGeneration = collectionPreviewGeneration
-  const lastPage = Math.max(
-    1,
-    Math.ceil(collection.media_count / COLLECTION_PREVIEW_SIZE),
-  )
 
   try {
     const response: FavoriteCollectionResourcesResult
       = await api.favorite.getFavoriteCollectionResources({
         mid: collection.upper.mid || collection.mid,
         season_id: collection.id,
-        page_num: lastPage,
+        sort_reverse: true,
+        page_num: 1,
         page_size: COLLECTION_PREVIEW_SIZE,
       })
 
@@ -354,8 +593,7 @@ async function toggleCollectionPreview(collection: FavoriteCollection) {
       return
 
     const previewVideos = (response.data.archives ?? [])
-      .slice()
-      .reverse()
+      .slice(0, COLLECTION_PREVIEW_SIZE)
       .map(video => ({ collection, video }))
     collectionPreviewCache.set(collection.id, previewVideos)
   }
@@ -364,6 +602,45 @@ async function toggleCollectionPreview(collection: FavoriteCollection) {
       collectionPreviewLoadingIds.delete(collection.id)
   }
 }
+
+function getCollectionPreviewSize(collectionId: number) {
+  return collectionPreviewSizes.get(collectionId) ?? 1
+}
+
+function updateCollectionPreviewSize(collectionId: number, element: HTMLElement) {
+  const columns = getComputedStyle(element).gridTemplateColumns.trim()
+  const columnCount = columns && columns !== 'none' ? columns.split(/\s+/).length : 1
+  collectionPreviewSizes.set(collectionId, Math.min(COLLECTION_PREVIEW_SIZE, columnCount))
+}
+
+function observeCollectionPreview(element: unknown, collectionId: number) {
+  const previousElement = collectionPreviewElements.get(collectionId)
+  if (previousElement === element)
+    return
+  if (previousElement)
+    collectionPreviewObserver?.unobserve(previousElement)
+  collectionPreviewElements.delete(collectionId)
+  if (!(element instanceof HTMLElement))
+    return
+
+  collectionPreviewObserver ??= new ResizeObserver((entries) => {
+    for (const entry of entries) {
+      for (const [id, previewElement] of collectionPreviewElements) {
+        if (previewElement === entry.target)
+          updateCollectionPreviewSize(id, previewElement)
+      }
+    }
+  })
+  collectionPreviewElements.set(collectionId, element)
+  collectionPreviewObserver.observe(element)
+  updateCollectionPreviewSize(collectionId, element)
+}
+
+watch(gridClass, async () => {
+  await nextTick()
+  for (const [id, element] of collectionPreviewElements)
+    updateCollectionPreviewSize(id, element)
+})
 
 function jumpToLoginPage() {
   location.href = 'https://passport.bilibili.com/login'
@@ -452,6 +729,7 @@ async function getFullCollectionVideos() {
         mid: collection.upper.mid || collection.mid,
         season_id: collection.id,
         page_num: fullCollectionPage.value,
+        sort_reverse: fullCollectionSortReverse.value,
         page_size: 30,
       })
 
@@ -510,16 +788,26 @@ defineExpose({ initData })
               {{ $t('ranking.all') }}
             </button>
           </li>
-          <li v-for="item in favoriteCollections" :key="item.id" w-full>
+          <li
+            v-for="item in favoriteCollections" :key="item.id"
+            class="collection-sidebar-item"
+            :class="{
+              'active': activatedCollection?.id === item.id,
+              'collection-has-updates': (collectionCountChanges.get(item.id) ?? 0) > 0,
+            }"
+            w-full flex items-center gap-2 px-4
+            rounded="$bew-radius"
+            transition="all 300 ease-out" hover:bg="$bew-fill-2" hover:scale-105
+          >
             <button
-              :class="{ active: activatedCollection?.id === item.id }"
-              px-4 lh-30px h-30px w-full
-              rounded="$bew-radius" cursor-pointer transition="all 300 ease-out"
-              hover:bg="$bew-fill-2" hover:scale-105 un-text="$bew-text-1"
-              flex items-center justify-between gap-2 text-left
+              class="collection-sidebar-link"
+              lh-30px h-30px min-w-0 flex-1 cursor-pointer
+              flex items-center text-left
               @click="changeCollection(item)"
             >
               <span min-w-0 flex-1 truncate>{{ item.title }}</span>
+            </button>
+            <div class="collection-sidebar-trailing">
               <span
                 class="collection-count"
                 shrink-0 text="xs"
@@ -530,7 +818,25 @@ defineExpose({ initData })
               >
                 {{ formatCollectionCount(item) }}
               </span>
-            </button>
+              <div
+                class="collection-sidebar-more"
+                :class="{ 'is-open': openedSidebarCollection?.id === item.id }"
+                @click.stop
+                @keydown.esc.stop="closeCollectionMenu()"
+              >
+                <button
+                  class="collection-more-button"
+                  type="button"
+                  :disabled="collectionActionLoadingIds.size > 0 || isCollectionLoading || isLoadingMoreCollections"
+                  :aria-expanded="openedSidebarCollection?.id === item.id"
+                  :aria-label="`${item.title} 更多操作`"
+                  @click="toggleSidebarMenu($event, item)"
+                >
+                  <span v-if="collectionActionLoadingIds.has(item.id)" i-tabler:loader-2 animate-spin inline-block aria-hidden="true" />
+                  <span v-else i-tabler:dots inline-block aria-hidden="true" />
+                </button>
+              </div>
+            </div>
           </li>
           <li
             v-if="collectionHasMore" ref="collectionLoadIndicator" w-full h-30px flex
@@ -544,6 +850,9 @@ defineExpose({ initData })
     </aside>
 
     <main w-full min-w-0>
+      <p v-if="collectionActionError" role="alert" text="sm $bew-text-2" mb-4>
+        {{ collectionActionError }}
+      </p>
       <Empty v-if="needToLoginFirst" mt-6 :description="$t('common.please_log_in_first')">
         <Button type="primary" @click="jumpToLoginPage()">
           {{ $t('common.login') }}
@@ -557,6 +866,7 @@ defineExpose({ initData })
           <section
             v-for="collection in displayedCollections"
             :key="collection.id"
+            :ref="element => setCollectionSectionElement(element, collection.id)"
             flex="~ col gap-4"
           >
             <div
@@ -581,15 +891,45 @@ defineExpose({ initData })
                   rounded="$bew-radius-half" bg="$bew-skeleton"
                 >
               </button>
-              <span min-w-0 flex="~ col 1 gap-1">
-                <button
-                  class="collection-title-link"
-                  type="button"
-                  @click.stop="openFullCollection(collection)"
+              <div min-w-0 flex="~ col 1 gap-1">
+                <div flex="~ gap-2" items-center min-w-0>
+                  <button
+                    class="collection-title-link"
+                    type="button"
+                    @click.stop="openFullCollection(collection, true)"
+                  >
+                    {{ collection.title }}
+                  </button>
+                  <div class="collection-more" @click.stop @keydown.esc.stop="closeCollectionMenu()">
+                    <button
+                      class="collection-more-button"
+                      type="button"
+                      :aria-expanded="openedCollectionMenu === collection.id"
+                      :aria-label="`${collection.title} 更多操作`"
+                      @click="toggleCollectionMenu(collection)"
+                    >
+                      <span i-tabler:dots inline-block aria-hidden="true" />
+                    </button>
+                    <div v-if="openedCollectionMenu === collection.id" class="collection-more-menu">
+                      <button type="button" @click="openFullCollection(collection)">
+                        查看全部
+                      </button>
+                      <button type="button" @click="openFullCollection(collection, true)">
+                        倒序查看
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                <a
+                  class="collection-upper-link"
+                  :href="`https://space.bilibili.com/${collection.upper.mid || collection.mid}`"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  truncate
+                  @click.stop
                 >
-                  {{ collection.title }}
-                </button>
-                <span text="sm $bew-text-2" truncate>{{ collection.upper.name }}</span>
+                  {{ collection.upper.name }}
+                </a>
                 <span v-if="collection.intro" text="sm $bew-text-3" truncate>
                   {{ collection.intro }}
                 </span>
@@ -603,7 +943,7 @@ defineExpose({ initData })
                     {{ collection.view_count.toLocaleString() }}
                   </span>
                 </span>
-              </span>
+              </div>
               <span
                 i-tabler:chevron-down shrink-0 text="$bew-text-2"
                 transition="transform 300 ease-out"
@@ -613,11 +953,12 @@ defineExpose({ initData })
 
             <div
               v-if="expandedCollectionIds.has(collection.id)"
+              :ref="element => observeCollectionPreview(element, collection.id)"
               :class="gridClass"
             >
               <template v-if="collectionPreviewCache.get(collection.id)?.length">
                 <VideoCard
-                  v-for="item in collectionPreviewCache.get(collection.id) ?? []"
+                  v-for="item in (collectionPreviewCache.get(collection.id) ?? []).slice(0, getCollectionPreviewSize(collection.id))"
                   :key="`${item.collection.id}-${item.video.aid}`"
                   :video="{
                     id: item.video.aid,
@@ -641,7 +982,7 @@ defineExpose({ initData })
 
               <template v-else-if="collectionPreviewLoadingIds.has(collection.id)">
                 <VideoCardSkeleton
-                  v-for="item in COLLECTION_PREVIEW_SIZE"
+                  v-for="item in getCollectionPreviewSize(collection.id)"
                   :key="item"
                   :horizontal="gridLayout !== 'adaptive'"
                 />
@@ -656,6 +997,53 @@ defineExpose({ initData })
       </div>
 
       <template v-else>
+        <div flex items-center gap-3 mb-4>
+          <button
+            type="button"
+            aria-label="返回预览"
+            title="返回预览"
+            w-8 h-8 flex items-center justify-center
+            rounded="$bew-radius"
+            cursor-pointer un-text="$bew-text-2" hover:bg="$bew-fill-2"
+            :disabled="isCollectionLoading"
+            @click="returnToCollectionPreview()"
+          >
+            <span i-tabler:arrow-left inline-block aria-hidden="true" />
+          </button>
+          <div
+            w-160px flex rounded="$bew-radius" bg="$bew-fill-1" p-1
+            role="group" aria-label="合集视频排序"
+          >
+            <button
+              type="button"
+              flex="1 ~" items-center justify-center py-1 cursor-pointer
+              text-center rounded="$bew-radius"
+              :style="{
+                background: !fullCollectionSortReverse ? 'var(--bew-theme-color)' : '',
+                color: !fullCollectionSortReverse ? 'white' : '',
+              }"
+              :aria-pressed="!fullCollectionSortReverse"
+              :disabled="isCollectionLoading"
+              @click="fullCollectionSortReverse && fullCollection && openFullCollection(fullCollection, false)"
+            >
+              正序
+            </button>
+            <button
+              type="button"
+              flex="1 ~" items-center justify-center py-1 cursor-pointer
+              text-center rounded="$bew-radius"
+              :style="{
+                background: fullCollectionSortReverse ? 'var(--bew-theme-color)' : '',
+                color: fullCollectionSortReverse ? 'white' : '',
+              }"
+              :aria-pressed="fullCollectionSortReverse"
+              :disabled="isCollectionLoading"
+              @click="!fullCollectionSortReverse && fullCollection && openFullCollection(fullCollection, true)"
+            >
+              倒序
+            </button>
+          </div>
+        </div>
         <div v-if="fullCollectionVideos.length" :class="gridClass">
           <VideoCard
             v-for="item in fullCollectionVideos"
@@ -692,6 +1080,20 @@ defineExpose({ initData })
         <Loading v-if="isFullCollectionLoading && fullCollectionVideos.length" mt-4 />
       </template>
     </main>
+    <div
+      v-if="openedSidebarCollection"
+      class="collection-more-menu collection-sidebar-menu"
+      :style="sidebarMenuPosition"
+      @click.stop
+      @keydown.esc.stop="closeCollectionMenu()"
+    >
+      <button type="button" @click="moveCollectionToTop(openedSidebarCollection)">
+        移动顶部
+      </button>
+      <button type="button" @click="unsubscribeCollection(openedSidebarCollection)">
+        取消订阅
+      </button>
+    </div>
   </div>
 </template>
 
@@ -714,6 +1116,160 @@ defineExpose({ initData })
 
 .grid-one-column {
   --uno: "grid cols-1 gap-4";
+}
+
+.collection-sidebar-item {
+  color: var(--bew-text-1);
+
+  &:hover .collection-sidebar-more,
+  &:focus-within .collection-sidebar-more,
+  &.active .collection-sidebar-more,
+  .collection-sidebar-more.is-open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  &:hover .collection-count,
+  &:focus-within .collection-count,
+  &.active .collection-count,
+  &:has(.collection-sidebar-more.is-open) .collection-count {
+    visibility: hidden;
+  }
+
+  &.active {
+    color: var(--bew-text-auto);
+  }
+}
+
+.collection-sidebar-link {
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+
+.collection-sidebar-trailing {
+  display: grid;
+  flex-shrink: 0;
+  align-items: center;
+  justify-items: center;
+
+  > * {
+    grid-area: 1 / 1;
+  }
+}
+
+.collection-sidebar-item.collection-has-updates:not(.active) {
+  background-color: var(--bew-fill-2);
+  background-color: color-mix(in srgb, var(--bew-theme-color) 14%, transparent);
+
+  &:hover,
+  &:focus-visible {
+    background-color: color-mix(in srgb, var(--bew-theme-color) 22%, transparent);
+  }
+}
+
+.collection-sidebar-more {
+  flex-shrink: 0;
+  padding: 1px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 150ms ease;
+
+  .collection-more-button {
+    color: inherit;
+  }
+}
+
+@media (hover: none) {
+  .collection-sidebar-trailing .collection-count {
+    visibility: hidden;
+  }
+
+  .collection-sidebar-more {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.collection-more {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.collection-more-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: var(--bew-text-2);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  border-radius: var(--bew-radius-half);
+
+  &:hover,
+  &[aria-expanded="true"] {
+    background: var(--bew-fill-2);
+  }
+
+  &:disabled {
+    cursor: wait;
+    opacity: 0.5;
+  }
+}
+
+.collection-more-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 10;
+  min-width: 120px;
+  padding: 4px;
+  background: var(--bew-content-alt-solid);
+  border-radius: var(--bew-radius);
+  box-shadow: 0 4px 16px var(--bew-shadow-2);
+
+  button {
+    display: block;
+    width: 100%;
+    padding: 8px 12px;
+    color: var(--bew-text-1);
+    text-align: left;
+    white-space: nowrap;
+    cursor: pointer;
+    background: transparent;
+    border: 0;
+    border-radius: var(--bew-radius-half);
+
+    &:hover,
+    &:focus-visible {
+      background: var(--bew-fill-2);
+    }
+  }
+}
+
+.collection-sidebar-menu {
+  position: fixed;
+  right: auto;
+  z-index: 10000;
+  min-width: 140px;
+}
+
+.collection-upper-link {
+  display: inline-block;
+  align-self: flex-start;
+  width: fit-content;
+  min-width: 0;
+  max-width: 100%;
+  font-size: 0.875rem;
+  color: var(--bew-text-2);
+
+  &:hover {
+    color: var(--bew-theme-color);
+  }
 }
 
 .collection-title-link {

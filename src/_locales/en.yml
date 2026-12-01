@@ -106,6 +106,7 @@ settings:
   group_following: Following
   group_search_page_mode: Search Page Mode
   group_home_tabs: Tabs
+  following_up_navigation: Show channel status
   group_refresh_button: Refresh Button
   group_home_recommendation_interface: Home recommendation interface
   group_other: Other
