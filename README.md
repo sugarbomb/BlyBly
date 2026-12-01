@@ -28,7 +28,7 @@
   <img src="https://github.com/user-attachments/assets/cf4a5339-57cc-4657-be10-c5d3c2686db9" width="500" height="300">
   <img src="https://github.com/user-attachments/assets/06e6ce1c-a12c-4b86-bd3f-3a5148d1de82" width="500" height="300">
 </div>
-4. 选择包含 manifest.json 的文件夹
+4. 选择文件夹 extension
 
 ### 升级
 
