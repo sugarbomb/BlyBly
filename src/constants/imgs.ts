@@ -1,3 +1,8 @@
+import type { HomeBannerPreset } from '~/models/banner/homeBanner'
+
+// // @ts-expect-error static banner layers preset js module
+// import static2026s1Layers from '../../assets/banners/static2026s1/layers.js'
+
 export const SEARCH_BAR_CHARACTERS: { name: string, url: string }[] = [
   { name: '22 娘', url: 'https://cdn.jsdelivr.net/gh/BewlyBewly/Imgs/searchBarCharacters/22chan-1.png' },
   { name: '33 娘', url: 'https://cdn.jsdelivr.net/gh/BewlyBewly/Imgs/searchBarCharacters/33chan-1.png' },
@@ -68,4 +73,19 @@ export const WALLPAPERS: wallpaperItem[] = [
     url: 'https://cdn.jsdelivr.net/gh/BewlyBewly/Imgs/wallpapers/2020-bdf.jpg',
     thumbnail: 'https://cdn.jsdelivr.net/gh/BewlyBewly/Imgs/wallpapers/2020-bdf-thumbnail.jpg',
   },
+]
+
+// 本地/内置首页 Banner：将图片放到项目 assets/banners/ 下并在此登记路径即可
+// 本地/内置首页 Banner：将图片放到项目 assets/banners/ 下并在此登记路径即可
+// 注意：wxt.config.ts 的 build:publicAssets 目前排除了 assets/banners/static2026s1，后续启用时记得一并放开
+export const HOME_BANNERS: HomeBannerPreset[] = [
+  // {
+  //   id: 'static2026s1',
+  //   name: '2026 春',
+  //   url: 'assets/banners/static2026s1',
+  //   thumbnail: 'assets/banners/static2026s1/7ba90052bb0a7d52ff2e2651c58325176823dab7.png',
+  //   theme: 'light',
+  //   assetBaseDir: 'assets/banners/static2026s1',
+  //   layers: static2026s1Layers as BannerSplitLayerItem[],
+  // },
 ]

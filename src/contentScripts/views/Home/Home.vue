@@ -3,11 +3,16 @@ import { useThrottleFn } from '@vueuse/core'
 
 import { useBewlyApp } from '~/composables/useAppProvider'
 import { TOP_BAR_VISIBILITY_CHANGE } from '~/constants/globalEvents'
+import { HOME_BANNERS } from '~/constants/imgs'
 import { gridLayout, settings } from '~/logic'
+import type { BannerSplitLayer, BannerSplitLayerItem, HomeBannerResult } from '~/models/banner/homeBanner'
 import type { HomeTab } from '~/stores/mainStore'
 import { useMainStore } from '~/stores/mainStore'
+import api from '~/utils/api'
+import { removeHttpFromUrl } from '~/utils/main'
 import emitter from '~/utils/mitt'
 
+import HomeBanner from './components/HomeBanner.vue'
 import HomeNavigation from './components/HomeNavigation.vue'
 import { type HomePageGroupId, HomeSubPage } from './types'
 
@@ -51,6 +56,34 @@ const pages = {
   ...pagesPartition,
 } as const
 const showSearchPageMode = ref<boolean>(false)
+const apiHomeBannerUrl = ref<string>('')
+const apiHomeBannerTitle = ref<string>('')
+const apiHomeBannerLayers = ref<BannerSplitLayerItem[]>([])
+const selectedBannerPreset = computed(() => {
+  if (!settings.value.homeBannerUrl)
+    return undefined
+  return HOME_BANNERS.find(item => item.url === settings.value.homeBannerUrl)
+})
+const homeBannerUrl = computed(() => {
+  if (!settings.value.showHomeBanner || settings.value.useSearchPageModeOnHomePage)
+    return ''
+  if (selectedBannerPreset.value)
+    return selectedBannerPreset.value.layers?.length ? '' : resolveBannerSrc(selectedBannerPreset.value.url)
+  return settings.value.homeBannerUrl
+    ? resolveBannerSrc(settings.value.homeBannerUrl)
+    : apiHomeBannerUrl.value
+})
+const activeBannerLayers = computed(() => {
+  if (!settings.value.showHomeBanner || settings.value.useSearchPageModeOnHomePage)
+    return undefined
+  if (selectedBannerPreset.value)
+    return selectedBannerPreset.value.layers
+  if (settings.value.homeBannerUrl)
+    return undefined
+  return apiHomeBannerLayers.value.length ? apiHomeBannerLayers.value : undefined
+})
+const activeBannerAssetBaseDir = computed(() => selectedBannerPreset.value?.assetBaseDir)
+const activeBannerTitle = computed(() => selectedBannerPreset.value?.name || apiHomeBannerTitle.value)
 const shouldMoveTabsUp = ref<boolean>(false)
 const tabContentLoading = ref<boolean>(false)
 const allTabs = ref<HomeTab[]>([])
@@ -239,7 +272,57 @@ function computeTabs(): HomeTab[] {
   return targetTabs
 }
 
+function resolveBannerSrc(url: string) {
+  if (!url)
+    return ''
+  if (/^(?:https?:|\/\/|data:|blob:)/.test(url))
+    return url
+  return browser.runtime.getURL(url)
+}
+
+async function loadHomeBanner() {
+  if (!settings.value.showHomeBanner || settings.value.useSearchPageModeOnHomePage || settings.value.homeBannerUrl)
+    return
+  if (apiHomeBannerUrl.value)
+    return
+
+  try {
+    const res: HomeBannerResult = await api.banner.getHomeBanner()
+    if (res?.code !== 0 || !res.data)
+      return
+
+    const rawUrl = res.data.pic || res.data.litpic || ''
+    if (rawUrl)
+      apiHomeBannerUrl.value = removeHttpFromUrl(String(rawUrl))
+    apiHomeBannerTitle.value = res.data.name || ''
+
+    if (res.data.is_split_layer === 1 && res.data.split_layer) {
+      try {
+        const parsed = JSON.parse(res.data.split_layer) as BannerSplitLayer
+        apiHomeBannerLayers.value = Array.isArray(parsed?.layers) ? parsed.layers : []
+      }
+      catch {
+        apiHomeBannerLayers.value = []
+      }
+    }
+    else {
+      apiHomeBannerLayers.value = []
+    }
+  }
+  catch (error) {
+    console.error('Failed to load home banner:', error)
+  }
+}
+
+watch(
+  [() => settings.value.showHomeBanner, () => settings.value.useSearchPageModeOnHomePage, () => settings.value.homeBannerUrl],
+  () => {
+    void loadHomeBanner()
+  },
+)
+
 onMounted(() => {
+  void loadHomeBanner()
   showSearchPageMode.value = true
   emitter.off(TOP_BAR_VISIBILITY_CHANGE)
   emitter.on(TOP_BAR_VISIBILITY_CHANGE, (val) => {
@@ -315,6 +398,17 @@ function toggleTabContentLoading(loading: boolean) {
 
 <template>
   <div>
+    <!-- Home top banner -->
+    <Transition name="fade">
+      <HomeBanner
+        v-if="homeBannerUrl || activeBannerLayers?.length"
+        :banner-url="homeBannerUrl"
+        :layers="activeBannerLayers"
+        :asset-base-dir="activeBannerAssetBaseDir"
+        :title="activeBannerTitle"
+      />
+    </Transition>
+
     <!-- Home search page mode background -->
     <Transition name="bg">
       <div
@@ -373,6 +467,11 @@ function toggleTabContentLoading(loading: boolean) {
           />
         </div>
       </Transition>
+
+      <div
+        v-if="homeBannerUrl || activeBannerLayers?.length"
+        h-96px
+      />
 
       <HomeNavigation
         v-model:grid-layout="gridLayout.home"

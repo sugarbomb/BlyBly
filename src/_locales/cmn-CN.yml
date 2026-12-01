@@ -102,6 +102,7 @@ settings:
   group_sidebar: 侧边按钮
   group_sidebar_desc: 位于主页以外的页面右侧或左侧，通常有亮/暗模式切换按钮和设置按钮。
   group_color: 颜色
+  group_banner: 首页图片
   group_wallpaper: 背景图片
   group_logo: LOGO
   group_search_bar: 搜索栏
@@ -113,6 +114,7 @@ settings:
   group_search_page_mode: 搜索模式
   group_home_tabs: 导航标签
   following_up_navigation: up动态栏
+  following_up_navigation_desc: 仅显示视频动态；UP 主未同步到动态空间时不会提示更新
   group_refresh_button: 刷新按钮
   group_home_recommendation_interface: 首页推荐
   group_other: 其它
@@ -264,6 +266,9 @@ settings:
   use_old_top_bar: 使用旧版顶栏
   auto_hide_top_bar: 自动隐藏顶栏
   show_top_bar_theme_color_gradient: 在顶栏显示主题色渐变（仅在暗色模式下有效）
+  show_home_banner: 横幅Banner
+  choose_your_banner: 选择你的背景
+  home_banner_default: 默认
   show_bewly_or_bili_top_bar_switcher: 显示 BewlyBewly/Bilibili 顶栏切换器
   show_bewly_or_bili_page_switcher: 显示 BewlyBewly/Bilibili 页面切换器
   top_bar_icon_badges: 图标角标

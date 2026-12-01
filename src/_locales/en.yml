@@ -102,6 +102,7 @@ settings:
   group_sidebar: Sidebar Button
   group_sidebar_desc: Located on the right or left side of pages other than the homepage, typically includes a light/dark mode toggle button and settings button.
   group_color: Color
+  group_banner: Homepage Image
   group_wallpaper: Wallpaper
   group_logo: LOGO
   group_search_bar: Search Bar
@@ -115,6 +116,7 @@ settings:
   group_search_page_mode: Search Page Mode
   group_home_tabs: Tabs
   following_up_navigation: Show channel status
+  following_up_navigation_desc: Shows video posts only; no update badge if the uploader did not sync to their feed
   group_refresh_button: Refresh Button
   group_home_recommendation_interface: Home recommendation interface
   group_other: Other
@@ -266,6 +268,9 @@ settings:
   use_old_top_bar: Use the old top bar
   auto_hide_top_bar: Automatically hide the top bar
   show_top_bar_theme_color_gradient: Show theme color gradient in top bar (only works in dark mode)
+  show_home_banner: Homepage Banner
+  choose_your_banner: Choose your background
+  home_banner_default: Default
   show_bewly_or_bili_top_bar_switcher: Show BewlyBewly/Bilibili top bar switcher
   show_bewly_or_bili_page_switcher: Show BewlyBewly/Bilibili page switcher
   top_bar_icon_badges: Icon badges

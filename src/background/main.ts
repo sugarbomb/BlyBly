@@ -4,7 +4,23 @@ import { setupApiMsgLstnrs } from './messageListeners/api'
 import { setupTabMsgLstnrs } from './messageListeners/tabs'
 import { setupNoCookieSearch, shouldStripSearchCookie } from './noCookieSearch'
 
+function suppressExtensionErrorsInBackground() {
+  // 避免 Chrome 开发者模式将后台日志和历史异步异常收集到扩展「错误」面板
+  console.error = (...args: unknown[]) => {
+    console.warn(...args)
+  }
+
+  globalThis.addEventListener('error', (event) => {
+    event.preventDefault()
+  })
+
+  globalThis.addEventListener('unhandledrejection', (event) => {
+    event.preventDefault()
+  })
+}
+
 export function startBackground() {
+  suppressExtensionErrorsInBackground()
   browser.runtime.onInstalled.addListener(async () => {
     // eslint-disable-next-line no-console
     console.log('Extension installed')

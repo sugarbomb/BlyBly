@@ -96,6 +96,9 @@ export default defineConfig({
       async function addAssets(dir: string) {
         for (const entry of await readdir(resolve(dir), { withFileTypes: true })) {
           const path = `${dir}/${entry.name}`
+          // 暂不打包本地测试 Banner 资源；后续在 src/constants/imgs.ts 恢复 HOME_BANNERS 时记得移除此处排除
+          if (path === 'assets/banners/static2026s1')
+            continue
           if (entry.isDirectory())
             await addAssets(path)
           else if (!(noChineseFonts && dir === 'assets/fonts' && chineseFontFiles.has(entry.name)))

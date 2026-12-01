@@ -19,30 +19,28 @@
 
 ### 安装
 
-1. 打开：`chrome://extensions/`  Edge 打开：`edge://extensions/`
+1. 复制网址：`chrome://extensions/`  Edge ：`edge://extensions/` 跳转到插件/扩展管理
 
-2. 开发者模式打开
+2. 开启“开发者模式”
 
 3. 点击 **加载已解压的扩展程序**。
 <div align="center">
   <img src="https://github.com/user-attachments/assets/cf4a5339-57cc-4657-be10-c5d3c2686db9" width="500" height="300">
   <img src="https://github.com/user-attachments/assets/06e6ce1c-a12c-4b86-bd3f-3a5148d1de82" width="500" height="300">
 </div>
-4. 选择文件夹extension
+4. 选择包含 manifest.json 的文件夹
 
 ### 升级
 
-1. 下载新压缩包
-2. 覆盖到旧文件夹，选择全部替换，即可保存原数据
-3. 进入：`chrome://extensions/`  Edge `edge://extensions/`
-
-点击扩展卡片上的刷新按钮重新加载即可。
+1. 下载新压缩包，解压内容（全选）
+2. 覆盖到旧文件夹中，选择（是）全部替换，原数据将会保留
+3. 扩展插件刷新
 
 <div align="center">
   <img src="https://github.com/user-attachments/assets/32a796f9-84fa-49a0-9d87-0d756c8bf875" width="500" height="300">
 </div>
 
-## 本项目为学习交流目的， 所有赞助以及链接均保存自[BewlyBewly](https://github.com/BewlyBewly/BewlyBewly)  侵删。
+## 本项目仅为学习交流目的， 所有链接及赞助均保存自[BewlyBewly](https://github.com/BewlyBewly/BewlyBewly)  侵删。
 
 ## 以下为原项目介绍：
 

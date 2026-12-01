@@ -7,7 +7,10 @@ import SettingsItemGroup from '../components/SettingsItemGroup.vue'
 
 <template>
   <SettingsItemGroup :title="$t('home.following')">
-    <SettingsItem :title="$t('settings.following_up_navigation')">
+    <SettingsItem
+      :title="$t('settings.following_up_navigation')"
+      :desc="$t('settings.following_up_navigation_desc')"
+    >
       <Radio v-model="settings.followingTabShowUpNavigation" />
     </SettingsItem>
   </SettingsItemGroup>

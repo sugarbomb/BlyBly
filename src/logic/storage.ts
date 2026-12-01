@@ -48,6 +48,8 @@ export interface Settings {
   useOldTopBar: boolean
   autoHideTopBar: boolean
   showTopBarThemeColorGradient: boolean
+  showHomeBanner: boolean
+  homeBannerUrl: string
   showBewlyOrBiliTopBarSwitcher: boolean
   showBewlyOrBiliPageSwitcher: boolean
   topBarIconBadges: 'number' | 'dot' | 'none'
@@ -190,6 +192,8 @@ export const originalSettings: Settings = {
   useOldTopBar: false,
   autoHideTopBar: false,
   showTopBarThemeColorGradient: true,
+  showHomeBanner: true,
+  homeBannerUrl: '',
   showBewlyOrBiliTopBarSwitcher: true,
   showBewlyOrBiliPageSwitcher: true,
   topBarIconBadges: 'number',

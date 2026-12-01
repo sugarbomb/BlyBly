@@ -2,6 +2,7 @@
 import { useThrottleFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
+import { HOME_BANNERS } from '~/constants/imgs'
 import { settings } from '~/logic'
 
 import ChangeWallpaper from '../components/ChangeWallpaper.vue'
@@ -69,6 +70,14 @@ function changeWallpaper(url: string) {
 
   settings.value.wallpaper = url
 }
+
+function resolveBannerSrc(url: string) {
+  if (!url)
+    return ''
+  if (/^(?:https?:|\/\/|data:|blob:)/.test(url))
+    return url
+  return browser.runtime.getURL(url)
+}
 </script>
 
 <template>
@@ -127,6 +136,56 @@ function changeWallpaper(url: string) {
       </SettingsItem>
     </SettingsItemGroup>
 
+    <SettingsItemGroup :title="$t('settings.group_banner')">
+      <SettingsItem :title="$t('settings.show_home_banner')">
+        <Radio v-model="settings.showHomeBanner" />
+      </SettingsItem>
+      <SettingsItem v-if="settings.showHomeBanner" :title="$t('settings.choose_your_banner')">
+        <template #bottom>
+          <div grid="~ xl:cols-4 lg:cols-3 cols-2 gap-4">
+            <Tooltip placement="top" :content="$t('settings.home_banner_default')" aspect-video>
+              <picture
+                aspect-video bg="$bew-fill-1" rounded="$bew-radius" overflow-hidden
+                un-border="4 transparent" cursor-pointer w-full
+                grid place-items-center
+                :class="{ 'selected-banner': settings.homeBannerUrl === '' }"
+                @click="settings.homeBannerUrl = ''"
+              >
+                <div flex="~ col items-center gap-1" text="$bew-text-2">
+                  <div i-tabler:brand-bilibili text-2xl />
+                  <span text-xs>{{ $t('settings.home_banner_default') }}</span>
+                </div>
+              </picture>
+            </Tooltip>
+
+            <Tooltip v-for="item in HOME_BANNERS" :key="item.id" placement="top" :content="item.name" aspect-video>
+              <picture
+                pos="relative" aspect-video bg="$bew-fill-1" rounded="$bew-radius" overflow-hidden
+                un-border="4 transparent" cursor-pointer w-full
+                :class="{ 'selected-banner': settings.homeBannerUrl === item.url }"
+                @click="settings.homeBannerUrl = item.url"
+              >
+                <img
+                  :src="resolveBannerSrc(item.thumbnail || item.url)"
+                  :alt="item.name"
+                  w-full h-full object-cover
+                  class="img-no-error"
+                >
+                <span
+                  v-if="item.theme"
+                  pos="absolute right-1.5 bottom-1.5"
+                  px-1.5 py-0.5 rounded="$bew-radius-half"
+                  text="11px white" bg="black/55"
+                >
+                  {{ item.theme }}
+                </span>
+              </picture>
+            </Tooltip>
+          </div>
+        </template>
+      </SettingsItem>
+    </SettingsItemGroup>
+
     <ChangeWallpaper type="global" />
 
     <SettingsItemGroup :title="$t('settings.group_performance')">
@@ -161,4 +220,7 @@ function changeWallpaper(url: string) {
 </template>
 
 <style lang="scss" scoped>
+.selected-banner {
+  --uno: "border-$bew-theme-color-60";
+}
 </style>

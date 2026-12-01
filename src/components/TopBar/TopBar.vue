@@ -98,7 +98,7 @@ const forceWhiteIcon = computed((): boolean => {
     return !!settings.value.wallpaper
   }
   else {
-    if (settings.value.wallpaper) {
+    if (settings.value.wallpaper || (settings.value.showHomeBanner && !settings.value.useSearchPageModeOnHomePage)) {
       return true
     }
     else {

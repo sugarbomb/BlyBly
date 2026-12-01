@@ -112,6 +112,8 @@ settings:
   group_following: 跟緊啲人
   group_search_page_mode: 搵嘢頁模式
   group_home_tabs: 分頁欄
+  following_up_navigation: UP 動態欄
+  following_up_navigation_desc: 淨係顯示影片動態；UP 主冇同步到動態空間就唔會提示更新
   group_refresh_button: 重新整理掣
   group_home_recommendation_interface: 首頁推介介面
   group_other: 其他

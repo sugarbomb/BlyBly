@@ -18,6 +18,7 @@ extension-safari/
 node_modules
 web-ext-profile
 docs/dev
+assets/banners/*
 extension-safari-macos/
 # WXT migration artifacts and local backups
 .wxt/
