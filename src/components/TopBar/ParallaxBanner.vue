@@ -76,7 +76,7 @@ function parseBannerResponse(response: unknown): BannerData | null {
 
 onMounted(() => {
   if (!props.banner) {
-    api.banner.getHomeBanner({ resource_id: 142 })
+    api.banner.getHomeBanner({ category: '0' })
       .then((response: unknown) => {
         fetchedBanner.value = parseBannerResponse(response)
         if (!fetchedBanner.value)
