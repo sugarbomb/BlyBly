@@ -2,7 +2,7 @@
 import { useThrottleFn } from '@vueuse/core'
 import { useI18n } from 'vue-i18n'
 
-import { HOME_BANNERS } from '~/constants/imgs'
+import { DEFAULT_HOME_BANNER_URL, HOME_BANNERS } from '~/constants/imgs'
 import { settings } from '~/logic'
 
 import ChangeWallpaper from '../components/ChangeWallpaper.vue'
@@ -143,17 +143,40 @@ function resolveBannerSrc(url: string) {
       <SettingsItem v-if="settings.showHomeBanner" :title="$t('settings.choose_your_banner')">
         <template #bottom>
           <div grid="~ xl:cols-4 lg:cols-3 cols-2 gap-4">
-            <Tooltip placement="top" :content="$t('settings.home_banner_default')" aspect-video>
+            <Tooltip placement="top" :content="$t('settings.home_banner_default_tip')" aspect-video>
+              <picture
+                pos="relative" aspect-video bg="$bew-fill-1" rounded="$bew-radius" overflow-hidden
+                un-border="4 transparent" cursor-pointer w-full
+                :class="{ 'selected-banner': settings.homeBannerUrl === '' }"
+                @click="settings.homeBannerUrl = ''"
+              >
+                <img
+                  :src="resolveBannerSrc(DEFAULT_HOME_BANNER_URL)"
+                  :alt="$t('settings.home_banner_default')"
+                  w-full h-full object-cover
+                  class="img-no-error"
+                >
+                <span
+                  pos="absolute right-1.5 bottom-1.5"
+                  px-1.5 py-0.5 rounded="$bew-radius-half"
+                  text="11px white" bg="black/55"
+                >
+                  {{ $t('settings.home_banner_default') }}
+                </span>
+              </picture>
+            </Tooltip>
+
+            <Tooltip placement="top" :content="$t('settings.home_banner_latest_tip')" aspect-video>
               <picture
                 aspect-video bg="$bew-fill-1" rounded="$bew-radius" overflow-hidden
                 un-border="4 transparent" cursor-pointer w-full
                 grid place-items-center
-                :class="{ 'selected-banner': settings.homeBannerUrl === '' }"
-                @click="settings.homeBannerUrl = ''"
+                :class="{ 'selected-banner': settings.homeBannerUrl === 'latest' }"
+                @click="settings.homeBannerUrl = 'latest'"
               >
                 <div flex="~ col items-center gap-1" text="$bew-text-2">
-                  <div i-tabler:brand-bilibili text-2xl />
-                  <span text-xs>{{ $t('settings.home_banner_default') }}</span>
+                  <div i-tabler:sparkles text-2xl />
+                  <span text-xs>{{ $t('settings.home_banner_latest') }}</span>
                 </div>
               </picture>
             </Tooltip>

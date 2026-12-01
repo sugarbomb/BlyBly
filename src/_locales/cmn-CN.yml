@@ -67,10 +67,10 @@ settings:
   group_live_recommendation: 直播推荐
   enable_live_recommendation: 开启推荐
   live_recommendation_guest: 游客
-  live_recommendation_feedback_mode: 推荐反馈
+  live_recommendation_feedback_mode: 数据上报
   live_recommendation_trace_off: 关闭
   live_recommendation_trace: 自动
-  live_recommendation_trace_desc: 告诉 B 站你看过或点过哪些直播，用于推荐与减少重复内容
+  live_recommendation_trace_desc: 可能影响推荐与减少重复内容
   live_recommendation_trace_manual: 手动
   title: 设置
 
@@ -114,7 +114,7 @@ settings:
   group_search_page_mode: 搜索模式
   group_home_tabs: 导航标签
   following_up_navigation: up动态栏
-  following_up_navigation_desc: 仅显示视频动态；UP 主未同步到动态空间时不会提示更新
+  following_up_navigation_desc: 仅展示视频；UP 主没有转发到空间的内容不会提醒
   group_refresh_button: 刷新按钮
   group_home_recommendation_interface: 首页推荐
   group_other: 其它
@@ -124,7 +124,7 @@ settings:
     remove: 移除
     mask: 遮挡
   for_you_auto_feedback_web: 视频反馈
-  for_you_auto_feedback_web_desc: 屏蔽命中会自动提交“不喜欢”
+  for_you_auto_feedback_web_desc: 命中本地屏蔽名单会自动提交“不喜欢”
   for_you_auto_feedback_web_exclude_temporary_blocks: 排除
   for_you_auto_feedback_web_exclude_temporary_blocks_desc: 不对临时屏蔽的作者或作品提交反馈。
   for_you_mask_feedback: 已提交
@@ -269,6 +269,9 @@ settings:
   show_home_banner: 横幅Banner
   choose_your_banner: 选择你的背景
   home_banner_default: 默认
+  home_banner_default_tip: 新banner下线会回退到此
+  home_banner_latest: 新banner
+  home_banner_latest_tip: 较新的在线静态banner，如果有的话~
   show_bewly_or_bili_top_bar_switcher: 显示 BewlyBewly/Bilibili 顶栏切换器
   show_bewly_or_bili_page_switcher: 显示 BewlyBewly/Bilibili 页面切换器
   top_bar_icon_badges: 图标角标

@@ -67,10 +67,10 @@ settings:
   group_live_recommendation: Live Recommendations
   enable_live_recommendation: Enable Recommendations
   live_recommendation_guest: Guest
-  live_recommendation_feedback_mode: Recommendation Feedback
+  live_recommendation_feedback_mode: Data Reporting
   live_recommendation_trace_off: Off
   live_recommendation_trace: Auto
-  live_recommendation_trace_desc: Tells Bilibili which streams you viewed or clicked to improve recommendations and reduce duplicates
+  live_recommendation_trace_desc: May affect recommendations and reduce duplicate content
   live_recommendation_trace_manual: Manual
   title: Settings
 
@@ -271,6 +271,9 @@ settings:
   show_home_banner: Homepage Banner
   choose_your_banner: Choose your background
   home_banner_default: Default
+  home_banner_default_tip: Falls back here when the new banner goes offline
+  home_banner_latest: New Banner
+  home_banner_latest_tip: Newer online static banner, if available~
   show_bewly_or_bili_top_bar_switcher: Show BewlyBewly/Bilibili top bar switcher
   show_bewly_or_bili_page_switcher: Show BewlyBewly/Bilibili page switcher
   top_bar_icon_badges: Icon badges

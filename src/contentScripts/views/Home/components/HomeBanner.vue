@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useElementSize, useEventListener } from '@vueuse/core'
+import { useElementSize } from '@vueuse/core'
 
 import type { BannerSplitLayerItem } from '~/models/banner/homeBanner'
 import { removeHttpFromUrl } from '~/utils/main'
@@ -14,9 +14,6 @@ const props = defineProps<{
 const containerRef = ref<HTMLElement>()
 const { width: containerWidth, height: containerHeight } = useElementSize(containerRef)
 const bgSize = ref<{ width: number, height: number } | null>(null)
-const progress = ref(0)
-let initX = 0
-let isTracking = false
 
 watch(() => props.layers, () => {
   bgSize.value = null
@@ -31,7 +28,7 @@ const stageScale = computed(() => {
   return Math.max(
     containerWidth.value / stageWidth.value,
     containerHeight.value / stageHeight.value,
-  ) * 1.06
+  )
 })
 
 const stageStyle = computed(() => ({
@@ -71,13 +68,12 @@ function isVideoSrc(src: string) {
 }
 
 function getLayerStyle(layer: BannerSplitLayerItem) {
-  const p = progress.value
-  const tx = (layer.translate?.initial?.[0] ?? 0) + (layer.translate?.offset?.[0] ?? 0) * p
-  const ty = (layer.translate?.initial?.[1] ?? 0) + (layer.translate?.offset?.[1] ?? 0) * p
-  const scale = (layer.scale?.initial ?? 1) + (layer.scale?.offset ?? 0) * p
-  const rotate = (layer.rotate?.initial ?? 0) + (layer.rotate?.offset ?? 0) * p
-  const blur = Math.max(0, (layer.blur?.initial ?? 0) + (layer.blur?.offset ?? 0) * p)
-  const opacity = Math.min(1, Math.max(0, (layer.opacity?.initial ?? 1) + (layer.opacity?.offset ?? 0) * p))
+  const tx = layer.translate?.initial?.[0] ?? 0
+  const ty = layer.translate?.initial?.[1] ?? 0
+  const scale = layer.scale?.initial ?? 1
+  const rotate = layer.rotate?.initial ?? 0
+  const blur = Math.max(0, layer.blur?.initial ?? 0)
+  const opacity = Math.min(1, Math.max(0, layer.opacity?.initial ?? 1))
 
   return {
     transform: `translate3d(${tx}px, ${ty}px, 0) rotate(${rotate}deg) scale(${scale})`,
@@ -85,32 +81,6 @@ function getLayerStyle(layer: BannerSplitLayerItem) {
     opacity,
   }
 }
-
-useEventListener(window, 'mousemove', (e: MouseEvent) => {
-  if (!props.layers?.length || !containerRef.value)
-    return
-
-  const rect = containerRef.value.getBoundingClientRect()
-  if (e.clientY < rect.top || e.clientY > rect.bottom) {
-    if (isTracking) {
-      isTracking = false
-      progress.value = 0
-    }
-    return
-  }
-
-  if (!isTracking) {
-    isTracking = true
-    initX = e.clientX
-  }
-  const width = rect.width || window.innerWidth
-  progress.value = Math.max(-0.5, Math.min(0.5, (e.clientX - initX) / width))
-})
-
-useEventListener(window, 'mouseleave', () => {
-  isTracking = false
-  progress.value = 0
-})
 </script>
 
 <template>
@@ -130,7 +100,6 @@ useEventListener(window, 'mouseleave', () => {
         v-for="(layer, index) in layers"
         :key="layer.id ?? index"
         class="banner-layer"
-        :class="{ 'is-idle': progress === 0 }"
         :style="getLayerStyle(layer)"
       >
         <template v-if="layer.resources?.[0]?.src">
@@ -180,13 +149,6 @@ useEventListener(window, 'mouseleave', () => {
   display: flex;
   align-items: center;
   justify-content: center;
-  will-change: transform, opacity;
-
-  &.is-idle {
-    transition:
-      transform 0.35s ease-out,
-      opacity 0.35s ease-out;
-  }
 }
 
 .banner-media {

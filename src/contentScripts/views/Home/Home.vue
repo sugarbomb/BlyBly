@@ -3,15 +3,16 @@ import { useThrottleFn } from '@vueuse/core'
 
 import { useBewlyApp } from '~/composables/useAppProvider'
 import { TOP_BAR_VISIBILITY_CHANGE } from '~/constants/globalEvents'
-import { HOME_BANNERS } from '~/constants/imgs'
+import { DEFAULT_HOME_BANNER_URL, HOME_BANNERS } from '~/constants/imgs'
 import { gridLayout, settings } from '~/logic'
-import type { BannerSplitLayer, BannerSplitLayerItem, HomeBannerResult } from '~/models/banner/homeBanner'
+import type { HomeBannerResult } from '~/models/banner/homeBanner'
 import type { HomeTab } from '~/stores/mainStore'
 import { useMainStore } from '~/stores/mainStore'
 import api from '~/utils/api'
 import { removeHttpFromUrl } from '~/utils/main'
 import emitter from '~/utils/mitt'
 
+// 如需视差交互效果，可改用 ./components/HomeBannerParallax.vue
 import HomeBanner from './components/HomeBanner.vue'
 import HomeNavigation from './components/HomeNavigation.vue'
 import { type HomePageGroupId, HomeSubPage } from './types'
@@ -58,29 +59,26 @@ const pages = {
 const showSearchPageMode = ref<boolean>(false)
 const apiHomeBannerUrl = ref<string>('')
 const apiHomeBannerTitle = ref<string>('')
-const apiHomeBannerLayers = ref<BannerSplitLayerItem[]>([])
 const selectedBannerPreset = computed(() => {
-  if (!settings.value.homeBannerUrl)
+  if (!settings.value.homeBannerUrl || settings.value.homeBannerUrl === 'latest')
     return undefined
   return HOME_BANNERS.find(item => item.url === settings.value.homeBannerUrl)
 })
 const homeBannerUrl = computed(() => {
   if (!settings.value.showHomeBanner || settings.value.useSearchPageModeOnHomePage)
     return ''
+  if (settings.value.homeBannerUrl === 'latest')
+    return apiHomeBannerUrl.value || resolveBannerSrc(DEFAULT_HOME_BANNER_URL)
   if (selectedBannerPreset.value)
     return selectedBannerPreset.value.layers?.length ? '' : resolveBannerSrc(selectedBannerPreset.value.url)
-  return settings.value.homeBannerUrl
-    ? resolveBannerSrc(settings.value.homeBannerUrl)
-    : apiHomeBannerUrl.value
+  if (settings.value.homeBannerUrl)
+    return resolveBannerSrc(settings.value.homeBannerUrl)
+  return resolveBannerSrc(DEFAULT_HOME_BANNER_URL)
 })
 const activeBannerLayers = computed(() => {
   if (!settings.value.showHomeBanner || settings.value.useSearchPageModeOnHomePage)
     return undefined
-  if (selectedBannerPreset.value)
-    return selectedBannerPreset.value.layers
-  if (settings.value.homeBannerUrl)
-    return undefined
-  return apiHomeBannerLayers.value.length ? apiHomeBannerLayers.value : undefined
+  return selectedBannerPreset.value?.layers
 })
 const activeBannerAssetBaseDir = computed(() => selectedBannerPreset.value?.assetBaseDir)
 const activeBannerTitle = computed(() => selectedBannerPreset.value?.name || apiHomeBannerTitle.value)
@@ -281,7 +279,7 @@ function resolveBannerSrc(url: string) {
 }
 
 async function loadHomeBanner() {
-  if (!settings.value.showHomeBanner || settings.value.useSearchPageModeOnHomePage || settings.value.homeBannerUrl)
+  if (!settings.value.showHomeBanner || settings.value.useSearchPageModeOnHomePage || settings.value.homeBannerUrl !== 'latest')
     return
   if (apiHomeBannerUrl.value)
     return
@@ -291,23 +289,17 @@ async function loadHomeBanner() {
     if (res?.code !== 0 || !res.data)
       return
 
+    // 拒绝在线动态多图层 Banner，仅接受静态图
+    if (res.data.is_split_layer === 1) {
+      apiHomeBannerUrl.value = ''
+      apiHomeBannerTitle.value = ''
+      return
+    }
+
     const rawUrl = res.data.pic || res.data.litpic || ''
     if (rawUrl)
       apiHomeBannerUrl.value = removeHttpFromUrl(String(rawUrl))
     apiHomeBannerTitle.value = res.data.name || ''
-
-    if (res.data.is_split_layer === 1 && res.data.split_layer) {
-      try {
-        const parsed = JSON.parse(res.data.split_layer) as BannerSplitLayer
-        apiHomeBannerLayers.value = Array.isArray(parsed?.layers) ? parsed.layers : []
-      }
-      catch {
-        apiHomeBannerLayers.value = []
-      }
-    }
-    else {
-      apiHomeBannerLayers.value = []
-    }
   }
   catch (error) {
     console.error('Failed to load home banner:', error)

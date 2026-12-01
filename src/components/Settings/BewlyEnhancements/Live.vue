@@ -31,7 +31,8 @@ const feedbackMode = computed<LiveFeedbackMode>({
 const feedbackOptions: { value: LiveFeedbackMode, labelKey: string }[] = [
   { value: 'off', labelKey: 'settings.live_recommendation_trace_off' },
   { value: 'auto', labelKey: 'settings.live_recommendation_trace' },
-  { value: 'manual', labelKey: 'settings.live_recommendation_trace_manual' },
+  // 暂不开放手动模式
+  // { value: 'manual', labelKey: 'settings.live_recommendation_trace_manual' },
 ]
 </script>
 

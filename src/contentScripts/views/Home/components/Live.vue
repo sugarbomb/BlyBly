@@ -73,11 +73,11 @@ const feedMode = computed<FeedMode>(() => {
   return settings.value.liveRecommendationGuest ? 'guest' : 'recommended'
 })
 
-const showLiveFeedbackButton = computed(() => {
-  return feedMode.value !== 'following'
-    && settings.value.enableLiveRecommendation
-    && settings.value.liveRecommendationTrace
-})
+// const showLiveFeedbackButton = computed(() => {
+//   return feedMode.value !== 'following'
+//     && settings.value.enableLiveRecommendation
+//     && settings.value.liveRecommendationTrace
+// })
 
 const videoList = ref<LiveFeedEntry[]>([])
 const isLoading = ref(false)
@@ -89,7 +89,7 @@ let feedRevision = 0
 let consecutivePagesWithoutNewRooms = 0
 const seenRecommendationRooms = new Set<number>()
 const reportedShowRooms = new Set<number>()
-const reportedFeedbackRooms = reactive(new Set<number>())
+// const reportedFeedbackRooms = reactive(new Set<number>())
 
 function handleCardShow(card: LiveCard) {
   if (settings.value.liveRecommendationTraceManual || reportedShowRooms.has(card.roomid))
@@ -103,14 +103,14 @@ function handleCardClick(card: LiveCard) {
   sendLiveTrace(card, 'live_card_click', feedMode.value)
 }
 
-function handleLiveFeedback(card: LiveCard) {
-  if (reportedFeedbackRooms.has(card.roomid))
-    return
-
-  reportedFeedbackRooms.add(card.roomid)
-  if (settings.value.liveRecommendationTraceManual)
-    sendLiveTrace(card, 'live_card_click', feedMode.value)
-}
+// function handleLiveFeedback(card: LiveCard) {
+//   if (reportedFeedbackRooms.has(card.roomid))
+//     return
+//
+//   reportedFeedbackRooms.add(card.roomid)
+//   if (settings.value.liveRecommendationTraceManual)
+//     sendLiveTrace(card, 'live_card_click', feedMode.value)
+// }
 
 const { handleReachBottom, handlePageRefresh, haveScrollbar } = useBewlyApp()
 
@@ -140,7 +140,7 @@ async function initData() {
   consecutivePagesWithoutNewRooms = 0
   seenRecommendationRooms.clear()
   reportedShowRooms.clear()
-  reportedFeedbackRooms.clear()
+  // reportedFeedbackRooms.clear()
   videoList.value = []
   noMoreContent.value = false
   needToLoginFirst.value = false
@@ -315,12 +315,12 @@ defineExpose({ initData })
         :video="video.item"
         type="live"
         :show-watcher-later="false"
-        :show-cover-bottom-right="showLiveFeedbackButton"
         :horizontal="gridLayout !== 'adaptive'"
         @mouseenter="handleCardShow(video.item)"
         @click="handleCardClick(video.item)"
       >
-        <template v-if="showLiveFeedbackButton" #coverBottomRight>
+        <!-- 暂不注入手动喜欢反馈按钮 -->
+        <!-- <template v-if="showLiveFeedbackButton" #coverBottomRight>
           <button
             type="button"
             class="live-feedback-btn"
@@ -335,7 +335,7 @@ defineExpose({ initData })
               {{ reportedFeedbackRooms.has(video.item.roomid) ? $t('live_page.recommend_similar_done') : $t('live_page.recommend_similar') }}
             </span>
           </button>
-        </template>
+        </template> -->
       </VideoCard>
       <template v-if="isLoading && !videoList.length">
         <VideoCard

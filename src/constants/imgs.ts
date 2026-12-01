@@ -75,7 +75,9 @@ export const WALLPAPERS: wallpaperItem[] = [
   },
 ]
 
-// 本地/内置首页 Banner：将图片放到项目 assets/banners/ 下并在此登记路径即可
+// 默认首页静态横幅（在线静态图 / 本地回退兜底）
+export const DEFAULT_HOME_BANNER_URL = 'assets/banners/local/2026s2.png'
+
 // 本地/内置首页 Banner：将图片放到项目 assets/banners/ 下并在此登记路径即可
 // 注意：wxt.config.ts 的 build:publicAssets 目前排除了 assets/banners/static2026s1，后续启用时记得一并放开
 export const HOME_BANNERS: HomeBannerPreset[] = [
