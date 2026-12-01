@@ -109,7 +109,7 @@ function changeThemeColor(color: string) {
 
         <a
           v-if="hasNewVersion"
-          href="https://github.com/sugarbomb/BlyBly/releases" target="_blank"
+          href="https://github.com/sugarbomb/BlyBly/releases/latest" target="_blank"
           pos="absolute bottom-0 right-0" transform="translate-x-50%" un-text="xs $bew-text-1" p="y-1 x-2" bg="$bew-fill-1"
           rounded-12
         >
@@ -128,7 +128,7 @@ function changeThemeColor(color: string) {
         </p>
         <p text-center>
           <a
-            href="https://github.com/sugarbomb/BlyBly/releases" target="_blank"
+            href="https://github.com/sugarbomb/BlyBly/releases/latest" target="_blank"
             un-text="sm color-$bew-text-2 hover:color-$bew-text-3"
           >
             v{{ version }}
@@ -150,7 +150,7 @@ function changeThemeColor(color: string) {
               <div i-tabler:brand-github /> BlyBly
             </a>
             <a
-              href="https://github.com/sugarbomb/BlyBly/releases" target="_blank"
+              href="https://github.com/sugarbomb/BlyBly/releases/latest" target="_blank"
               class="link-card"
               bg="#3b82f6 dark:#93c5fd !opacity-10 !hover:opacity-20"
               un-text="#3b82f6 dark:#93c5fd"

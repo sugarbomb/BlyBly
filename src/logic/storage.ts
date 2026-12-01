@@ -92,11 +92,14 @@ export interface Settings {
   searchPageEnableWallpaperMasking: boolean
   searchPageWallpaperMaskOpacity: number
   searchPageWallpaperBlurIntensity: number
+  noCookieSearchMode: boolean
 
   recommendationMode: 'web' | 'app'
   forYouCloseAds: boolean
   enableLiveRecommendation: boolean
   liveRecommendationGuest: boolean
+  liveRecommendationTrace: boolean
+  liveRecommendationTraceManual: boolean
   forYouAdCardHandling: 'remove' | 'mask'
   forYouAutoFeedbackWeb: boolean
   forYouAutoFeedbackWebExcludeTemporaryBlocks: boolean
@@ -231,11 +234,14 @@ export const originalSettings: Settings = {
   searchPageEnableWallpaperMasking: false,
   searchPageWallpaperMaskOpacity: 0,
   searchPageWallpaperBlurIntensity: 0,
+  noCookieSearchMode: false,
 
   recommendationMode: 'web',
   forYouCloseAds: true,
   enableLiveRecommendation: true,
   liveRecommendationGuest: false,
+  liveRecommendationTrace: true,
+  liveRecommendationTraceManual: false,
   forYouAdCardHandling: 'remove',
   forYouAutoFeedbackWeb: false,
   forYouAutoFeedbackWebExcludeTemporaryBlocks: true,

@@ -59,11 +59,19 @@ live_page:
   load_failed: Could not load live streams
   load_more: Load more
   retry: Retry
+  recommend_similar: Like
+  recommend_similar_done: Reported
 
 settings:
   menu_live: Live
-  enable_live_recommendation: Recommendations
+  group_live_recommendation: Live Recommendations
+  enable_live_recommendation: Enable Recommendations
   live_recommendation_guest: Guest
+  live_recommendation_feedback_mode: Recommendation Feedback
+  live_recommendation_trace_off: Off
+  live_recommendation_trace: Auto
+  live_recommendation_trace_desc: Tells Bilibili which streams you viewed or clicked to improve recommendations and reduce duplicates
+  live_recommendation_trace_manual: Manual
   title: Settings
 
   # Settings menu
@@ -320,6 +328,8 @@ settings:
   bg_blurs_when_the_search_bar_is_focused: Background blurs when the search bar is focused
   choose_search_bar_focused_character: Choose the character that appears when the search bar is focused
   individually_set_search_page_wallpaper: Individually set search page wallpaper
+  no_cookie_search_mode: Keyword Priority
+  no_cookie_search_mode_desc: Disable personalized search
 
   # Home
   recommendation_mode: Recommendation mode
@@ -627,6 +637,16 @@ home:
   for_you_guest: Guest
   for_you_tv: Cloud TV
   following: Following
+  following_updates:
+    title: Following updates
+    back: Back
+    back_aria: Back to all following updates
+    has_update: has updates
+    expand: Expand all
+    collapse: Collapse to single row
+    refresh: Refresh
+    refresh_aria: Refresh following updates
+    empty: No followed uploaders
   trending: Trending
   ranking: Ranking
   weekly_ranking: Weekly Ranking

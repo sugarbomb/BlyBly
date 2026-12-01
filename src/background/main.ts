@@ -2,6 +2,7 @@ import browser from 'webextension-polyfill'
 
 import { setupApiMsgLstnrs } from './messageListeners/api'
 import { setupTabMsgLstnrs } from './messageListeners/tabs'
+import { setupNoCookieSearch, shouldStripSearchCookie } from './noCookieSearch'
 
 export function startBackground() {
   browser.runtime.onInstalled.addListener(async () => {
@@ -17,18 +18,23 @@ export function startBackground() {
   if (process.env.FIREFOX) {
     browser.webRequest.onBeforeSendHeaders.addListener(
       async (details: any) => {
+        const stripSearchCookie = shouldStripSearchCookie(details.url, details.type)
         const requestHeaders: browser.WebRequest.HttpHeaders = []
-        if (details.documentUrl) {
-          const url = new URL(details.documentUrl)
-          const extensionUri = isExtensionUri(details.documentUrl)
+        if (details.documentUrl || stripSearchCookie) {
+          const url = details.documentUrl ? new URL(details.documentUrl) : null
+          const extensionUri = details.documentUrl ? isExtensionUri(details.documentUrl) : false
           details.requestHeaders = details.requestHeaders || []
           for (let i = 0; i < details.requestHeaders.length; i++) {
-            if (details.requestHeaders[i].name.toLowerCase() === 'origin' || details.requestHeaders[i].name.toLowerCase() === 'referer')
+            const headerName = details.requestHeaders[i].name.toLowerCase()
+            if (stripSearchCookie && (headerName === 'cookie' || headerName === 'firefox-multi-account-cookie'))
+              continue
+
+            if (url && (headerName === 'origin' || headerName === 'referer'))
               requestHeaders.push({ name: details.requestHeaders[i].name, value: extensionUri ? 'https://www.bilibili.com' : url.origin })
             else
               requestHeaders.push(details.requestHeaders[i])
 
-            if (details.requestHeaders[i].name === 'firefox-multi-account-cookie') {
+            if (!stripSearchCookie && details.requestHeaders[i].name === 'firefox-multi-account-cookie') {
               requestHeaders.push({ name: 'cookie', value: details.requestHeaders[i].value })
             }
           }
@@ -44,4 +50,5 @@ export function startBackground() {
   // Setup all message listeners
   setupApiMsgLstnrs()
   setupTabMsgLstnrs()
+  void setupNoCookieSearch()
 }

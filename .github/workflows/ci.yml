@@ -1,15 +1,20 @@
-name: WXT Build
+name: WXT CI
 
 on:
   push:
-  pull_request:
+    branches:
+      - main
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref }}-checks
   cancel-in-progress: true
 
 jobs:
@@ -37,42 +42,3 @@ jobs:
         run: pnpm run typecheck:ci
       - name: Tests
         run: pnpm run test --run
-
-  build:
-    name: Build ${{ matrix.browser }}
-    needs: checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - browser: chrome
-            package: extension
-          - browser: firefox
-            package: extension-firefox
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
-        with:
-          node-version: 22.22.1
-          package-manager-cache: false
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6
-        with:
-          run_install: false
-          cache: true
-      - name: Install locked dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Build and package MV3
-        run: pnpm run pack:${{ matrix.browser }}
-      - name: Check manifest, resources, and icons
-        run: pnpm run check:build ${{ matrix.browser }}
-      - name: Upload candidate packages
-        uses: actions/upload-artifact@v5 # v5
-        with:
-          name: ${{ matrix.package }}
-          path: .output/${{ matrix.package }}.zip
-          if-no-files-found: error
-          retention-days: 14

@@ -61,7 +61,9 @@ watch(() => settings.value.useOriginalBilibiliHomepage, () => {
 <template>
   <div>
     <SettingsItemGroup :title="`功能速览 · v${version}`">
-      <SettingsItem title="加载模式切换" desc="查看 导航与交互-推荐控制" />
+      <SettingsItem title="关键词优先" desc="查看 Bly 增强-搜索 或顶部输入框 开启" />
+      <SettingsItem title="直播页推荐（beta）" desc="查看 Bly 增强-直播 开启" />
+      <SettingsItem title="关注页动态栏" desc="查看 导航与交互-关注频道 开启" />
     </SettingsItemGroup>
 
     <SettingsItemGroup :title="$t('settings.group_common')">

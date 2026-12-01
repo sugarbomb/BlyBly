@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 
 enum NavigationInteractionPage {
   TopBar = 'TopBar',
+  SearchBar = 'SearchBar',
   Dock = 'Dock',
   SidebarButton = 'SidebarButton',
   HomeTabs = 'HomeTabs',
@@ -24,6 +25,13 @@ const pages = [
     icon: 'i-mingcute:layout-top-line',
     iconActivated: 'i-mingcute:layout-top-fill',
     component: defineAsyncComponent(() => import('./TopBar.vue')),
+  },
+  {
+    value: NavigationInteractionPage.SearchBar,
+    title: t('settings.group_search_bar'),
+    icon: 'i-mingcute:search-2-line',
+    iconActivated: 'i-mingcute:search-2-fill',
+    component: defineAsyncComponent(() => import('./SearchBar.vue')),
   },
   {
     value: NavigationInteractionPage.Dock,

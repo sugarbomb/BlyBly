@@ -8,6 +8,17 @@ import api from '~/utils/api'
 
 type FeedMode = 'following' | 'recommended' | 'guest'
 
+interface LiveTraceMeta {
+  sessionID: string
+  group_id: number
+  special_id: number
+  roomid: number
+  parent_id: number
+  area_id: number
+  page: number
+  position: number
+}
+
 interface LiveCard {
   title: string
   cover: string
@@ -16,6 +27,7 @@ interface LiveCard {
   tag: string
   roomid: number
   liveStatus: number
+  trace?: LiveTraceMeta
 }
 
 interface LiveFeedEntry {
@@ -61,6 +73,12 @@ const feedMode = computed<FeedMode>(() => {
   return settings.value.liveRecommendationGuest ? 'guest' : 'recommended'
 })
 
+const showLiveFeedbackButton = computed(() => {
+  return feedMode.value !== 'following'
+    && settings.value.enableLiveRecommendation
+    && settings.value.liveRecommendationTrace
+})
+
 const videoList = ref<LiveFeedEntry[]>([])
 const isLoading = ref(false)
 const needToLoginFirst = ref(false)
@@ -70,6 +88,29 @@ let page = 1
 let feedRevision = 0
 let consecutivePagesWithoutNewRooms = 0
 const seenRecommendationRooms = new Set<number>()
+const reportedShowRooms = new Set<number>()
+const reportedFeedbackRooms = reactive(new Set<number>())
+
+function handleCardShow(card: LiveCard) {
+  if (settings.value.liveRecommendationTraceManual || reportedShowRooms.has(card.roomid))
+    return
+
+  reportedShowRooms.add(card.roomid)
+  sendLiveTrace(card, 'live_card_show', feedMode.value)
+}
+
+function handleCardClick(card: LiveCard) {
+  sendLiveTrace(card, 'live_card_click', feedMode.value)
+}
+
+function handleLiveFeedback(card: LiveCard) {
+  if (reportedFeedbackRooms.has(card.roomid))
+    return
+
+  reportedFeedbackRooms.add(card.roomid)
+  if (settings.value.liveRecommendationTraceManual)
+    sendLiveTrace(card, 'live_card_click', feedMode.value)
+}
 
 const { handleReachBottom, handlePageRefresh, haveScrollbar } = useBewlyApp()
 
@@ -98,6 +139,8 @@ async function initData() {
   page = 1
   consecutivePagesWithoutNewRooms = 0
   seenRecommendationRooms.clear()
+  reportedShowRooms.clear()
+  reportedFeedbackRooms.clear()
   videoList.value = []
   noMoreContent.value = false
   needToLoginFirst.value = false
@@ -175,6 +218,19 @@ function appendPage(cards: LiveCard[], mode: FeedMode): boolean {
   return true
 }
 
+function sendLiveTrace(card: LiveCard, eventId: 'live_card_show' | 'live_card_click', mode: FeedMode) {
+  if (mode === 'following' || !settings.value.enableLiveRecommendation || !settings.value.liveRecommendationTrace || !card.trace)
+    return
+
+  void api.live.reportLiveTrace({
+    ...card.trace,
+    biz: 'live',
+    event_id: eventId,
+    platform: 'web',
+    isGuest: mode === 'guest',
+  }).catch(() => {})
+}
+
 function requestPage(mode: FeedMode): Promise<LiveFeedResult> {
   if (mode === 'guest')
     return api.live.getFollowingLiveList2026Guest({ page })
@@ -193,7 +249,7 @@ function readPage(data: LiveFeedResult['data']) {
       return
 
     return {
-      cards: data.list.map(toLiveCard),
+      cards: data.list.map((item, index) => toLiveCard(item, index)),
       hasMore: 'has_more' in data ? data.has_more === 1 : data.list.length >= FOLLOWING_PAGE_SIZE,
     }
   }
@@ -203,12 +259,12 @@ function readPage(data: LiveFeedResult['data']) {
 
   const rooms = data.room_list.flatMap(module => Array.isArray(module.list) ? module.list : [])
   return {
-    cards: rooms.map(toLiveCard),
+    cards: rooms.map((item, index) => toLiveCard(item, index)),
     hasMore: data.has_more === undefined ? rooms.length > 0 : data.has_more === 1,
   }
 }
 
-function toLiveCard(item: FollowingLiveItem | FollowingLiveItem2026): LiveCard {
+function toLiveCard(item: FollowingLiveItem | FollowingLiveItem2026, position = 0): LiveCard {
   const isFollowingItem = 'room_cover' in item
 
   return {
@@ -219,6 +275,18 @@ function toLiveCard(item: FollowingLiveItem | FollowingLiveItem2026): LiveCard {
     tag: isFollowingItem ? item.area_name_v2 : item.area_v2_name,
     roomid: item.roomid,
     liveStatus: isFollowingItem ? item.live_status : 1,
+    trace: isFollowingItem
+      ? undefined
+      : {
+          sessionID: item.session_id || '',
+          group_id: item.group_id ?? 0,
+          special_id: item.special_id ?? 0,
+          roomid: item.roomid,
+          parent_id: item.area_v2_parent_id ?? 0,
+          area_id: item.area_v2_id ?? 0,
+          page: Math.max(0, page - 1),
+          position,
+        },
   }
 }
 
@@ -247,8 +315,28 @@ defineExpose({ initData })
         :video="video.item"
         type="live"
         :show-watcher-later="false"
+        :show-cover-bottom-right="showLiveFeedbackButton"
         :horizontal="gridLayout !== 'adaptive'"
-      />
+        @mouseenter="handleCardShow(video.item)"
+        @click="handleCardClick(video.item)"
+      >
+        <template v-if="showLiveFeedbackButton" #coverBottomRight>
+          <button
+            type="button"
+            class="live-feedback-btn"
+            :class="{ 'is-reported': reportedFeedbackRooms.has(video.item.roomid) }"
+            @click.prevent.stop="handleLiveFeedback(video.item)"
+          >
+            <span
+              :class="reportedFeedbackRooms.has(video.item.roomid) ? 'i-mingcute:heart-fill' : 'i-mingcute:heart-line'"
+              text-sm
+            />
+            <span>
+              {{ reportedFeedbackRooms.has(video.item.roomid) ? $t('live_page.recommend_similar_done') : $t('live_page.recommend_similar') }}
+            </span>
+          </button>
+        </template>
+      </VideoCard>
       <template v-if="isLoading && !videoList.length">
         <VideoCard
           v-for="index in 9"
@@ -281,5 +369,13 @@ defineExpose({ initData })
 
 .grid-one-column {
   --uno: "grid cols-1 gap-4";
+}
+
+.live-feedback-btn {
+  --uno: "flex items-center gap-1 m-1 px-2 py-1 rounded-$bew-radius text-xs text-white bg-black/60 hover:bg-$bew-theme-color border-none cursor-pointer duration-300";
+
+  &.is-reported {
+    --uno: "bg-$bew-theme-color cursor-default";
+  }
 }
 </style>

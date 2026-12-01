@@ -43,6 +43,7 @@ const pages = [
   //   icon: 'i-mingcute:shield-line',
   //   iconActivated: 'i-mingcute:shield-fill',
   //   component: defineAsyncComponent(() => import('./Ads.vue')),
+  //
   // },
   {
     value: BewlyPage.Filters,

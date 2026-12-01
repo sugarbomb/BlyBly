@@ -1,54 +1,79 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="T extends BaseListItem">
 import { useElementSize } from '@vueuse/core'
 import { computed, ref } from 'vue'
+import { useI18n } from 'vue-i18n'
 
-interface ListItem {
+export interface BaseListItem {
   id: string | number
-  name: string
-  face: string
-  hasUpdate: boolean
+  name?: string
+  title?: string
+  face?: string
+  hasUpdate?: boolean
 }
 
 type ListState = 'normal' | 'panel'
 
 const props = withDefaults(defineProps<{
-  items: readonly ListItem[]
+  items: readonly T[]
   state?: ListState
   label?: string
   showBack?: boolean
+  showRefresh?: boolean
   selectedId?: string | number
+  refreshing?: boolean
+  itemMinWidth?: number
+  itemHeight?: number
+  gap?: number
+  backLabel?: string
+  emptyText?: string
 }>(), {
   state: 'normal',
-  label: '关注动态',
   showBack: false,
+  showRefresh: true,
+  refreshing: false,
+  itemMinWidth: 76,
+  itemHeight: 88,
+  gap: 8,
 })
 
 const emit = defineEmits<{
   (e: 'update:state', state: ListState): void
-  (e: 'select', item: ListItem): void
+  (e: 'select', item: T): void
   (e: 'back'): void
+  (e: 'refresh'): void
 }>()
 
-const updatedItems = computed(() => props.items.filter(item => item.hasUpdate))
+const { t } = useI18n()
+const resolvedLabel = computed(() => props.label || t('home.following_updates.title'))
 const containerRef = ref<HTMLElement>()
 const { width } = useElementSize(containerRef)
-// 每项至少 76px，间距 8px；首按钮和溢出按钮均占一个位置。
-const columns = computed(() => Math.max(1, Math.floor((width.value + 8) / 84)))
-const hasOverflow = computed(() => props.items.length > columns.value - 1)
-const showExpandButton = computed(() => hasOverflow.value && columns.value > 1)
+// 根据 itemMinWidth 与 gap 动态计算单行可容纳的列数；返回按钮仅在 showBack 时占首位，展开/刷新按钮占尾部位置。
+const columns = computed(() => Math.max(1, Math.floor((width.value + props.gap) / (props.itemMinWidth + props.gap))))
+const leadingSlots = computed(() => Number(props.showBack))
+const trailingRefreshSlots = computed(() => Number(props.showRefresh))
+const hasOverflow = computed(() => props.items.length > Math.max(0, columns.value - leadingSlots.value - trailingRefreshSlots.value))
+const showExpandButton = computed(() => hasOverflow.value && columns.value > leadingSlots.value + trailingRefreshSlots.value)
 const visibleItems = computed(() => props.state === 'panel'
   ? props.items
-  : props.items.slice(0, Math.max(0, columns.value - 1 - Number(showExpandButton.value))))
-const summaryLabel = computed(() => props.showBack ? '返回' : props.state === 'panel' ? '收起' : '全部')
+  : props.items.slice(0, Math.max(0, columns.value - leadingSlots.value - trailingRefreshSlots.value - Number(showExpandButton.value))))
 
-function handleSummaryClick() {
-  if (props.showBack)
-    emit('back')
-  else
-    togglePanel()
+const listStyle = computed(() => ({
+  '--following-item-min-width': `${props.itemMinWidth}px`,
+  '--following-item-height': `${props.itemHeight}px`,
+  '--following-item-gap': `${props.gap}px`,
+  ...(props.state === 'normal' ? { gridTemplateColumns: `repeat(${columns.value}, minmax(0, 1fr))` } : {}),
+}))
+
+function getItemLabel(item: T) {
+  return item.title || item.name || String(item.id)
 }
 
-function isSelected(item: ListItem) {
+function getItemAriaLabel(item: T) {
+  const baseLabel = getItemLabel(item)
+  return item.hasUpdate ? `${baseLabel}, ${t('home.following_updates.has_update')}` : baseLabel
+}
+
+function isSelected(item: T) {
   return props.selectedId !== undefined && String(props.selectedId) === String(item.id)
 }
 
@@ -62,23 +87,20 @@ function togglePanel() {
     ref="containerRef"
     class="following-list"
     :class="`is-${state}`"
-    :style="state === 'normal' ? { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` } : undefined"
-    :aria-label="label"
+    :style="listStyle"
+    :aria-label="resolvedLabel"
   >
     <button
+      v-if="showBack"
       type="button"
       class="summary-button"
-      :aria-label="showBack ? '返回全部关注动态' : `${label}，${updatedItems.length} 位有更新，${state === 'panel' ? '收起为单行' : '展开全部'}`"
-      :aria-expanded="showBack ? undefined : state === 'panel'"
-      @click.stop="handleSummaryClick"
+      :aria-label="$t('home.following_updates.back_aria')"
+      @click.stop="emit('back')"
     >
-      <slot name="summary" :count="updatedItems.length" :state="state">
-        <span class="summary-icon">
-          <span v-if="showBack" i-tabler:arrow-left aria-hidden="true" />
-          <span v-else i-tabler:windmill aria-hidden="true" />
-        </span>
-        <span class="item-name">{{ summaryLabel }}</span>
-      </slot>
+      <span class="summary-icon">
+        <span i-tabler:arrow-left aria-hidden="true" />
+      </span>
+      <span class="item-name">{{ backLabel || $t('home.following_updates.back') }}</span>
     </button>
 
     <div v-for="item in visibleItems" :key="item.id" class="list-entry">
@@ -87,26 +109,27 @@ function togglePanel() {
         class="item-button"
         :class="{ 'is-selected': isSelected(item) }"
         :aria-pressed="isSelected(item)"
-        :aria-label="`${item.name}${item.hasUpdate ? '，有更新' : ''}`"
-        :title="item.name"
+        :aria-label="getItemAriaLabel(item)"
+        :title="getItemLabel(item)"
         @click="emit('select', item)"
       >
-        <slot name="item" :item="item">
+        <slot name="item" :item="item" :selected="isSelected(item)">
           <span class="avatar-wrap">
             <img v-if="item.face" :src="item.face" alt="" class="avatar" loading="lazy">
-            <span v-else class="avatar avatar-placeholder">{{ item.name.slice(0, 1) }}</span>
+            <span v-else class="avatar avatar-placeholder">{{ getItemLabel(item).slice(0, 1) }}</span>
             <span v-if="item.hasUpdate" class="update-dot" aria-hidden="true" />
           </span>
-          <span class="item-name">{{ item.name }}</span>
+          <span class="item-name">{{ getItemLabel(item) }}</span>
         </slot>
       </button>
     </div>
+
     <button
       v-if="state === 'normal' && showExpandButton"
       key="expand"
       type="button"
       class="state-button"
-      aria-label="展开全部"
+      :aria-label="$t('home.following_updates.expand')"
       :aria-expanded="false"
       @click.stop="togglePanel"
     >
@@ -117,16 +140,28 @@ function togglePanel() {
       key="collapse"
       type="button"
       class="state-button"
-      aria-label="收起为单行"
+      :aria-label="$t('home.following_updates.collapse')"
       :aria-expanded="true"
       @click.stop="togglePanel"
     >
       <span i-tabler:chevron-left aria-hidden="true" />
     </button>
+    <button
+      v-if="showRefresh"
+      key="refresh"
+      type="button"
+      class="state-button"
+      :aria-label="$t('home.following_updates.refresh_aria')"
+      :title="$t('home.following_updates.refresh')"
+      :disabled="refreshing"
+      @click.stop="emit('refresh')"
+    >
+      <span i-tabler:refresh :class="{ 'animate-spin': refreshing }" aria-hidden="true" />
+    </button>
 
     <div v-if="state === 'panel' && !items.length" class="empty-state">
       <slot name="empty">
-        暂无关注
+        {{ emptyText || $t('home.following_updates.empty') }}
       </slot>
     </div>
   </div>
@@ -134,16 +169,14 @@ function togglePanel() {
 
 <style lang="scss" scoped>
 .following-list {
-  --uno: "grid items-center gap-2 min-w-0 p-2 text-$bew-text-1 bg-$bew-content border-1 border-solid border-$bew-border-color rounded-$bew-radius";
-  box-shadow: var(--bew-shadow-2), var(--bew-shadow-edge-glow-1);
-  backdrop-filter: var(--bew-filter-glass-1);
+  --uno: "grid items-center min-w-0 p-2 text-$bew-text-1 bg-transparent rounded-$bew-radius";
+  gap: var(--following-item-gap, 8px);
 
   &.is-panel {
-    --uno: "bg-$bew-elevated";
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(76px, 100%), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(var(--following-item-min-width, 76px), 100%), 1fr));
     grid-auto-flow: row;
-    grid-auto-rows: 88px;
+    grid-auto-rows: var(--following-item-height, 88px);
     height: auto;
     max-height: min(60vh, 600px);
     overflow-x: hidden;
@@ -158,7 +191,8 @@ function togglePanel() {
 
 .item-button,
 .summary-button {
-  --uno: "flex flex-col items-center justify-center gap-2 w-full min-w-0 h-88px p-2 rounded-$bew-radius-half cursor-pointer duration-300 bg-transparent hover:bg-$bew-fill-2 border-none text-inherit";
+  --uno: "flex flex-col items-center justify-center gap-2 w-full min-w-0 p-2 rounded-$bew-radius-half cursor-pointer duration-300 bg-transparent hover:bg-$bew-fill-2 border-none text-inherit";
+  height: var(--following-item-height, 88px);
 }
 
 .item-button {
@@ -186,7 +220,7 @@ function togglePanel() {
 }
 
 .update-dot {
-  --uno: "absolute right-0 bottom-0 w-10px h-10px rounded-full bg-$bew-theme-color border-2 border-solid border-$bew-content";
+  --uno: "absolute right-0 bottom-0 w-10px h-10px rounded-full bg-$bew-theme-color border-2 border-solid border-$bew-bg";
 }
 
 .item-name {
@@ -198,7 +232,8 @@ function togglePanel() {
 }
 
 .state-button {
-  --uno: "flex items-center justify-center w-full min-w-0 h-88px p-2 bg-transparent border-none rounded-$bew-radius-half text-xl text-$bew-text-2 cursor-pointer duration-300 hover:bg-$bew-fill-2 hover:text-$bew-theme-color";
+  --uno: "flex items-center justify-center w-full min-w-0 p-2 bg-transparent border-none rounded-$bew-radius-half text-xl text-$bew-text-2 cursor-pointer duration-300 hover:bg-$bew-fill-2 hover:text-$bew-theme-color disabled:opacity-50 disabled:cursor-wait";
+  height: var(--following-item-height, 88px);
 }
 
 .item-button:focus-visible,

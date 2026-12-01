@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onKeyStroke, useDebounceFn } from '@vueuse/core'
+import { onClickOutside, onKeyStroke, useDebounceFn } from '@vueuse/core'
 import DOMPurify from 'dompurify'
 
 import { settings } from '~/logic'
@@ -23,6 +23,9 @@ defineProps<{
 
 const keywordRef = ref<HTMLInputElement>()
 const isFocus = ref<boolean>(false)
+const showSearchOptions = ref<boolean>(false)
+const searchOptionsRef = ref<HTMLElement>()
+const searchOptionsBtnRef = ref<HTMLElement>()
 const keyword = ref<string>('')
 const suggestions = reactive<SuggestionItem[]>([])
 const selectedIndex = ref<number>(-1)
@@ -61,7 +64,10 @@ onKeyStroke('Escape', (e: KeyboardEvent) => {
 const handleInput = useDebounceFn(() => {
   selectedIndex.value = -1
   if (keyword.value.trim().length > 0) {
-    api.search.getSearchSuggestion({
+    const request = settings.value.noCookieSearchMode
+      ? api.search.getSearchSuggestionNoCookie
+      : api.search.getSearchSuggestion
+    request({
       term: keyword.value,
     })
       .then((res: SuggestionResponse) => {
@@ -179,6 +185,21 @@ function handleKeyEnter(e: KeyboardEvent) {
   }
 }
 
+onClickOutside(searchOptionsRef, () => {
+  showSearchOptions.value = false
+}, { ignore: [searchOptionsBtnRef] })
+
+function toggleSearchOptions() {
+  showSearchOptions.value = !showSearchOptions.value
+  if (showSearchOptions.value)
+    isFocus.value = false
+}
+
+watch(() => settings.value.noCookieSearchMode, () => {
+  if (keyword.value.trim().length > 0)
+    handleInput()
+})
+
 async function handleClearSearchHistory() {
   await clearAllSearchHistory()
   searchHistory.value = []
@@ -222,18 +243,59 @@ async function handleClearSearchHistory() {
         >
       </Transition>
 
+      <button
+        ref="searchOptionsBtnRef"
+        type="button"
+        class="group/btn"
+        p-2
+        rounded-full
+        text="lg leading-0"
+        :class="[
+          isFocus
+            ? 'opacity-0 pointer-events-none'
+            : showSearchOptions
+              ? 'opacity-100 pointer-events-auto'
+              : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto',
+          settings.noCookieSearchMode || showSearchOptions
+            ? 'hover:bg-$bew-fill-2'
+            : 'hover:bg-$bew-fill-1',
+        ]"
+        transition="all duration-300"
+        border-none
+        outline-none
+        cursor-pointer
+        pos="absolute left-6px z-2"
+        :title="$t('settings.no_cookie_search_mode')"
+        @mousedown.prevent
+        @click.stop="toggleSearchOptions"
+      >
+        <div
+          :class="[
+            settings.noCookieSearchMode ? 'i-tabler:shield-check' : 'i-tabler:adjustments-horizontal',
+            settings.noCookieSearchMode || showSearchOptions
+              ? 'text-$bew-theme-color opacity-80 group-hover/btn:opacity-100'
+              : 'text-$b-search-bar-normal-icon-color opacity-45 group-hover/btn:opacity-80',
+          ]"
+          block align-middle transition="opacity duration-300"
+        />
+      </button>
+
       <input
         ref="keywordRef"
         v-model="keyword"
         class="group"
         rounded="60px focus:$bew-radius"
         p="l-6 r-18 y-3"
+        :class="{
+          'pl-12': !isFocus && showSearchOptions,
+          'group-hover:pl-12': !isFocus && !showSearchOptions,
+        }"
         h-inherit
         text="$b-search-bar-normal-text-color group-focus-within:$b-search-bar-focus-text-color group-hover:$b-search-bar-hover-text-color"
         un-border="1 solid $bew-border-color focus:$bew-theme-color"
         transition="all duration-300"
         type="text"
-        @focus="isFocus = true"
+        @focus="isFocus = true; showSearchOptions = false"
         @input="handleInput"
         @keydown.enter.stop.passive="handleKeyEnter"
         @keyup.up.stop.passive="handleKeyUp"
@@ -266,6 +328,25 @@ async function handleClearSearchHistory() {
         <div i-tabler:search block align-middle />
       </button>
     </div>
+
+    <Transition name="result-list">
+      <div
+        v-if="showSearchOptions"
+        id="search-options-menu"
+        ref="searchOptionsRef"
+      >
+        <div
+          class="option-item"
+          flex="~ items-center justify-between gap-4"
+          @click="settings.noCookieSearchMode = !settings.noCookieSearchMode"
+        >
+          <span text="sm font-500 $bew-text-1">{{ $t('settings.no_cookie_search_mode') }}</span>
+          <div @click.stop>
+            <Radio v-model="settings.noCookieSearchMode" />
+          </div>
+        </div>
+      </div>
+    </Transition>
 
     <Transition name="result-list">
       <div
@@ -413,6 +494,16 @@ async function handleClearSearchHistory() {
 
   @mixin search-content-item {
     --uno: "px-4 py-2 w-full rounded-$bew-radius duration-300 cursor-pointer not-first:mt-1 tracking-wider hover:bg-$bew-fill-2";
+  }
+
+  #search-options-menu {
+    @include search-content;
+    --uno: "bg-$bew-elevated left-0 min-w-260px z-20";
+
+    .option-item {
+      @include search-content-item;
+      --uno: "px-3 py-2.5";
+    }
   }
 
   #search-history {

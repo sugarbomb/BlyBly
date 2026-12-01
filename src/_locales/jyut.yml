@@ -59,11 +59,19 @@ live_page:
   load_failed: 直播載入失敗
   load_more: 載入更多
   retry: 再試
+  recommend_similar: 鍾意
+  recommend_similar_done: 已回報
 
 settings:
   menu_live: 直播
-  enable_live_recommendation: 推介
+  group_live_recommendation: 直播推薦
+  enable_live_recommendation: 開啟推薦
   live_recommendation_guest: 訪客
+  live_recommendation_feedback_mode: 推薦回報
+  live_recommendation_trace_off: 關閉
+  live_recommendation_trace: 自動
+  live_recommendation_trace_desc: 話畀 B 站聽你睇過或者撳過邊啲直播，用於推薦同減少重複內容
+  live_recommendation_trace_manual: 手動
   title: 設定
 
   # Settings menu
@@ -469,6 +477,16 @@ home:
 
   for_you: 估你心水
   following: 跟緊啲人
+  following_updates:
+    title: 跟緊啲動態
+    back: 返去
+    back_aria: 返去全部跟緊啲動態
+    has_update: 有更新
+    expand: 展開晒
+    collapse: 收埋變單行
+    refresh: 重新整理
+    refresh_aria: 重新整理跟緊啲動態
+    empty: 暫時未有跟緊嘅人
   trending: 時下至 Hit
   ranking: 排行
   subscribed_series: 訂閱劇集

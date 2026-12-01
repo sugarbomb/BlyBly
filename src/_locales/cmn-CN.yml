@@ -59,11 +59,19 @@ live_page:
   load_failed: 直播加载失败
   load_more: 加载更多
   retry: 重试
+  recommend_similar: 喜欢
+  recommend_similar_done: 已反馈
 
 settings:
   menu_live: 直播
-  enable_live_recommendation: 推荐
+  group_live_recommendation: 直播推荐
+  enable_live_recommendation: 开启推荐
   live_recommendation_guest: 游客
+  live_recommendation_feedback_mode: 推荐反馈
+  live_recommendation_trace_off: 关闭
+  live_recommendation_trace: 自动
+  live_recommendation_trace_desc: 告诉 B 站你看过或点过哪些直播，用于推荐与减少重复内容
+  live_recommendation_trace_manual: 手动
   title: 设置
 
   # Settings menu
@@ -102,7 +110,7 @@ settings:
     请勿将限制值设置得太大，不然可能会增加加载时间！
   group_recommendation_filters: 「随便看看」过滤
   group_following: 订阅关注
-  group_search_page_mode: 搜索页模式
+  group_search_page_mode: 搜索模式
   group_home_tabs: 导航标签
   following_up_navigation: up动态栏
   group_refresh_button: 刷新按钮
@@ -218,7 +226,7 @@ settings:
     pull: 下拉手势
     pull_desc: 任意处左键拉动
     pull_distance: 下拉距离
-    pull_distance_desc: “一级确认”所需的下拉距离，用于调节触发
+    pull_distance_desc: “一级确认”的下拉距离，用于调节“灵敏度”
     quantity: 数量
     auto_fill: 自动计算
     auto_fill_desc: 根据视野和卡片尺寸计算展示数量。由于接口差异大，效果不一致是正常的，同理，同刷新模式在不同推荐页下效果也不同，叠加各种规则可能更复杂...
@@ -318,6 +326,8 @@ settings:
   bg_blurs_when_the_search_bar_is_focused: 当搜索栏聚焦时背景模糊
   choose_search_bar_focused_character: 选择搜索栏聚焦时出现的人物
   individually_set_search_page_wallpaper: 单独设置搜索页背景
+  no_cookie_search_mode: 关键词优先
+  no_cookie_search_mode_desc: 关闭个性化搜索
 
   # Home
   recommendation_mode: 推荐模式
@@ -657,6 +667,16 @@ home:
   for_you_guest: 游客
   for_you_tv: 云电视
   following: 关注频道
+  following_updates:
+    title: 关注动态
+    back: 返回
+    back_aria: 返回全部关注动态
+    has_update: 有更新
+    expand: 展开全部
+    collapse: 收起为单行
+    refresh: 刷新
+    refresh_aria: 刷新关注动态
+    empty: 暂无关注
   trending: 全站热门
   ranking: 排行
   weekly_ranking: 周选集
